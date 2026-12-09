@@ -16,6 +16,5 @@
   <launchable type="desktop-id">app.velox.Velox.desktop</launchable>
   <categories><category>Game</category><category>Emulator</category></categories>
   <url type="homepage">https://github.com/NeTriXoN-BoT/velox</url>
-  <url type="bugtracker">https://github.com/NeTriXoN-BoT/velox/issues</url>
   <provides><binary>AppRun</binary></provides>
 </component>

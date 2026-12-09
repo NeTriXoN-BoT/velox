@@ -210,7 +210,7 @@ versions. Signed Velox application updates are delivered through GitHub releases
 Installed SDK files are not silently replaced; future SDK changes are tested
 and delivered through Velox releases.
 
-Project, source, downloads and issue tracker:
+Project, source and downloads:
 https://github.com/NeTriXoN-BoT/velox
 
 Automatic window scaling is enabled for desktop Velox and the phone window.

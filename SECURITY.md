@@ -1,6 +1,6 @@
 # Security
 
-For a vulnerability involving account data, arbitrary file access, command execution or update verification, use GitHub's **Security → Report a vulnerability** for this repository. Do not post exploit details or private data in a public issue while a fix is being prepared.
+For a vulnerability involving account data, arbitrary file access, command execution or update verification, use GitHub's **Security → Report a vulnerability** for this repository. Keep exploit details and private data in the private vulnerability report.
 
 Include the affected release, a minimal reproduction, impact and relevant redacted diagnostics. Never attach signing keys, credentials, personal backups or whole Android phone images.
 

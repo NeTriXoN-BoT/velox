@@ -35,7 +35,7 @@ Führe nur den Befehl für deine heruntergeladene Datei aus. Diese Befehle lesen
 Vergleiche **alle 64 Zeichen** unter `Hash` mit der Zeile für genau diesen Dateinamen in der `SHA256SUMS.txt` des Releases. Groß- und Kleinschreibung sind dabei egal.
 
 - **Übereinstimmung:** Die heruntergeladene Datei stimmt mit der veröffentlichten Prüfsumme überein.
-- **Abweichung oder fehlender Eintrag:** Brich ab und starte weder Installer noch App. Lade die Datei erneut aus dem offiziellen Release herunter. Bleibt die Abweichung bestehen, [melde sie](https://github.com/NeTriXoN-BoT/velox/issues).
+- **Abweichung oder fehlender Eintrag:** Brich ab und starte weder Installer noch App. Lade die Datei erneut aus dem offiziellen Release herunter. Bleibt die Abweichung bestehen, lösche die heruntergeladene Datei.
 - **Datei nicht gefunden:** Kontrolliere Ordner und Dateinamen. Wurde der Download etwa mit `(1)` im Namen gespeichert, musst du diesen tatsächlichen Namen im Befehl verwenden.
 
 Die Prüfsumme bestätigt die Übereinstimmung mit der veröffentlichten Datei. Sie ist kein Virenscan, keine unabhängige Herausgeberprüfung und kein Beweis für die Unbedenklichkeit einer Software. Beziehe Datei und Prüfsumme vom offiziellen Projekt; eine fremde Downloadseite, die beides liefert, reicht als Vertrauensnachweis nicht aus.

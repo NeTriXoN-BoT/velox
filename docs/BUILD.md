@@ -53,4 +53,4 @@ g++ -std=c++20 -static -Wall -Wextra -I src tools/dev/orientation-test.cpp -o bu
 
 The portable orientation test also runs in CI. Additional Win32, emulator and Android instrumentation helpers are in `tools/dev/`; they require an isolated test profile and owned test phone. Do not run guest-changing tests against personal accounts or saves.
 
-Before releasing, build with warnings enabled, run static analysis on every native module, exercise English/German and high-DPI layouts, test actual Android input and recovery, install/upgrade/uninstall in an isolated directory, and inspect the final archive and source tree for private material. See [contributing](../CONTRIBUTING.md).
+Before releasing, build with warnings enabled, run static analysis on every native module, exercise English/German and high-DPI layouts, test actual Android input and recovery, install/upgrade/uninstall in an isolated directory, and inspect the final archive and source tree for private material. See the [maintenance guide](../MAINTENANCE.md).

@@ -35,7 +35,7 @@ Run only the command for your downloaded file. These commands read the file; the
 Compare **all 64 characters** under `Hash` with the line for that exact filename in the release's `SHA256SUMS.txt`. Upper/lowercase differences do not matter.
 
 - **Match:** the downloaded file matches the published checksum.
-- **Mismatch or missing entry:** stop. Do not run the installer or app. Download again from the official release; if the mismatch persists, [report it](https://github.com/NeTriXoN-BoT/velox/issues).
+- **Mismatch or missing entry:** stop. Do not run the installer or app. Download again from the official release. If the mismatch persists, discard the download.
 - **File not found:** check its folder and filename. A renamed download, such as one ending in `(1)`, needs that actual filename in the command.
 
 A checksum verifies agreement with the published file. It is not a malware scan, an independently verified publisher identity, or proof that software is safe. Obtain both file and checksum from the official project; an untrusted mirror providing both is insufficient.
