@@ -75,6 +75,6 @@ Spiele können Emulatoren, Eingabebelegungen oder Root einschränken. Root ist o
 
 Echte Android-Tests auf dem verfügbaren PC umfassten bis zu 32 aktive CPUs und 32 GB RAM. Die 64er-Einstellungen und Startparameter sind geprüft; ein Gast mit 64 CPUs bzw. 64 GB wurde auf entsprechend leistungsfähiger Hardware noch nicht validiert. Die Windows-Dateien besitzen derzeit keine Authenticode-Signatur. Lade sie aus den offiziellen Releases und [prüfe vor dem Öffnen ihre SHA-256-Prüfsummen](docs/VERIFY-DOWNLOADS.de.md).
 
-[Bauanleitung](docs/BUILD.md) · [Architektur](docs/ARCHITECTURE.md) · [Mitwirken](CONTRIBUTING.md) · [Änderungen](CHANGELOG.txt) · [Fehler melden](https://github.com/NeTriXoN-BoT/velox/issues)
+[Bauanleitung](docs/BUILD.md) · [Architektur](docs/ARCHITECTURE.md) · [Änderungen](CHANGELOG.txt)
 
 Der eigene Quellcode und die mitgelieferten eigenen Grafiken stehen unter der [MIT-Lizenz](LICENSE.txt). Drittanbieter behalten ihre jeweiligen [Lizenzen](release/THIRD-PARTY-NOTICES.txt). Velox ist ein unabhängiges Projekt und gehört nicht zu Google oder Android.

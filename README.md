@@ -44,7 +44,7 @@ After checking the source and hash, if you choose to proceed and SmartScreen off
   <a href="https://github.com/NeTriXoN-BoT/velox/actions/workflows/checks.yml"><img alt="Source checks" src="https://github.com/NeTriXoN-BoT/velox/actions/workflows/checks.yml/badge.svg"></a>
 </p>
 
-<p align="center"><b>English · <a href="README.de.md">Deutsch</a></b> &nbsp;|&nbsp; <a href="docs/BUILD.md">Build from source</a> &nbsp;|&nbsp; <a href="CHANGELOG.txt">Changelog</a> &nbsp;|&nbsp; <a href="https://github.com/NeTriXoN-BoT/velox/issues">Report an issue</a></p>
+<p align="center"><b>English · <a href="README.de.md">Deutsch</a></b> &nbsp;|&nbsp; <a href="docs/BUILD.md">Build from source</a> &nbsp;|&nbsp; <a href="CHANGELOG.txt">Changelog</a></p>
 
 Velox is an open-source Android gaming workspace for Windows and Linux. It brings a real Android 15 phone with Google Play into a custom desktop interface, with a game library, input mapping, controllers, independent phones and recovery tools.
 
@@ -109,8 +109,8 @@ Official application updates use signed manifests and checked downloads. Google 
 - Real-guest validation covered up to 32 online CPUs and 32 GB RAM on the available host. The 64-unit settings and command construction were tested, but a 64-CPU/64-GB guest has not been validated on suitable hardware.
 - Windows release binaries are currently unsigned with Authenticode. Windows may show a publisher warning; obtain files from this repository's releases and verify the supplied SHA-256 checksums.
 
-### Contribute
+### Documentation
 
-See [building](docs/BUILD.md), [contributing](CONTRIBUTING.md), [architecture](docs/ARCHITECTURE.md) and [security](SECURITY.md). Reproducible steps and redacted diagnostics make bug reports useful. Please keep accounts, tokens, phone numbers, saves and personal paths out of public issues.
+See [building](docs/BUILD.md), [architecture](docs/ARCHITECTURE.md) and [security](SECURITY.md).
 
 Velox's original code and included original assets use the [MIT license](LICENSE.txt). Third-party components retain their licenses; see [notices](release/THIRD-PARTY-NOTICES.txt), [rootAVD](third_party/rootAVD/SOURCE.txt) and [navigation](navigation/README.md). Velox is an independent project and is not affiliated with Google or Android.
