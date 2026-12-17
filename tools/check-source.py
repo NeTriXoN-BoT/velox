@@ -19,9 +19,8 @@ for line in (root / "CHANGELOG.txt").read_text(encoding="utf-8").splitlines():
 assert released, "The current release must remain in the changelog"
 for p in list((root / "helper").rglob("*.xml")) + list((root / "companion").rglob("*.xml")):
     ET.parse(p)
-catalog = (root / "src/localization.inc").read_text(encoding="utf-8")
-entries = re.findall(r'\{L"((?:[^"\\]|\\.)*)",', catalog)
-assert entries and entries == sorted(set(entries)), "Translation keys must be sorted and unique"
+for p in (root / "src").glob("*.[ch]pp"):
+    assert "i18n::" not in p.read_text(encoding="utf-8"), "Velox is English-only: " + p.name
 for p in (root / "wallpapers").glob("*.png"):
     raw=p.read_bytes();assert raw[:8] == b"\x89PNG\r\n\x1a\n";at=8
     while at < len(raw):
@@ -35,4 +34,4 @@ with zipfile.ZipFile(root / "navigation/VeloxNavOrder.apk") as apk:
     assert not any(n.endswith(".dex") for n in apk.namelist()), "Navigation overlay must remain resource-only"
 for name in ["LICENSE.txt","release/THIRD-PARTY-NOTICES.txt","third_party/rootAVD/LICENSE","navigation/LICENSE.txt"]:
     assert (root / name).is_file()
-print("PASS: version, Android XML, translation ordering, wallpaper integrity, resource-only overlay and license files")
+print("PASS: version, Android XML, English-only sources, wallpaper integrity, resource-only overlay and license files")

@@ -136,11 +136,7 @@ class Experience:
         if len(fields) != 3 or not all(re.fullmatch(r"[0-9]{1,19}", field) for field in fields):
             raise VeloxError("The Android preference response was invalid.")
         revision, navigation, rotate = map(int, fields)
-        if (
-            revision > 2**63 - 1
-            or navigation not in (0, 1, 2)
-            or rotate not in (0, 1)
-        ):
+        if revision > 2**63 - 1 or navigation not in (0, 1, 2) or rotate not in (0, 1):
             raise VeloxError("The Android preferences are outside the supported range.")
         state = read_json(self.state_path, {})
         previous = state.get("revision", 0)
