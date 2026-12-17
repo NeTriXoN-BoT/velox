@@ -245,8 +245,7 @@ Specs specs() {
     s.windows = std::wstring(b >= 22000 ? L"Windows 11" : L"Windows 10") + (*ver ? L" " + std::wstring(ver) : L"") + L"  ·  build " + build;
     s.virtualization = h.hypervisor ? L"Hypervisor Platform  ·  on" : L"Hypervisor Platform  ·  off";
     const Paths &p = paths();
-    std::wstring api =
-        readProperty(p.sdk + L"\\system-images\\android-35\\google_apis_playstore\\x86_64\\source.properties", "AndroidVersion.ApiLevel");
+    std::wstring api = readProperty(p.sdk + L"\\" + phoneImage() + L"\\source.properties", "AndroidVersion.ApiLevel");
     s.android = api.empty() ? i18n::text(L"Not installed") : L"Android 15  ·  Google Play";
     std::wstring emu = readProperty(p.sdk + L"\\emulator\\source.properties", "Pkg.Revision");
     s.emulator = emu.empty() ? i18n::text(L"Not installed") : L"Emulator " + emu;

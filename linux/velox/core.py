@@ -37,6 +37,13 @@ DISPLAYS = (
     ("Fold", 1768, 2208, 420),
     ("Tablet", 1920, 1200, 240),
 )
+# Android 15 r09 ("android-35") ships an ARM translator that crashes or hangs Unity/IL2CPP games
+# on launch. Google's later Android 15 build (ext15) runs them, so new SDKs install it and phones
+# move to it at their next start; apps, accounts and saves stay.
+IMAGE = "system-images/android-35-ext15/google_apis_playstore/x86_64"
+LEGACY_IMAGE = "system-images/android-35/google_apis_playstore/x86_64"
+IMAGE_INCREMENTAL = "13139635"
+LEGACY_IMAGE_INCREMENTAL = "12592187"
 CPU_CHOICES = (0, 2, 4, 6, 8, 12, 16, 24, 32, 48, 64)
 RAM_CHOICES = (0, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64)
 

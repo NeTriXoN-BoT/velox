@@ -1,6 +1,11 @@
-Unreleased
+2.7.1 | 2026-12-17
+[New]
+- Updates offers the Android game update: Google's newer Android 15 build, downloaded and checked inside Velox.
 [Improved]
 - Repository artwork now reflects Windows and Linux support.
+[Fixed]
+- Unity games such as Subway Surfers and Temple Run 2 no longer crash or hang while loading: phones move to the newer Android 15 build at their next start and keep their apps, accounts and saves.
+- Root patched for the previous Android build is no longer used with the new one; the phone starts without root until root is set up again.
 
 2.7.0 | 2026-11-08
 [New]

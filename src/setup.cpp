@@ -29,15 +29,19 @@ const Package PACKAGES[] = {
      "e03e78b1d80b396f1c3358e31251cb31740e1110", L"", L"platform-tools\\adb.exe"},
     {i18n::text(L"Android emulator"), L"https://dl.google.com/android/repository/emulator-windows_x64-16740729.zip", 455344678,
      "4d7268aa7787c640ad892844e6c9a5f159e91ad3", L"", L"emulator\\emulator.exe"},
+    // system-images;android-35-ext15;google_apis_playstore;x86_64 r01 (build AE3A.240806.046.B2). Its ARM
+    // translator runs the Unity/IL2CPP games that r09's crashed on launch; see phone::IMAGE_DIR.
     {i18n::text(L"Android 15 with Google Play"),
-     L"https://dl.google.com/android/repository/sys-img/google_apis_playstore/x86_64-35_r09.zip", 1762061559,
-     "2f0054868e6aab3c098acd3decba17a82aed4176", L"system-images\\android-35\\google_apis_playstore",
-     L"system-images\\android-35\\google_apis_playstore\\x86_64\\system.img"},
+     L"https://dl.google.com/android/repository/sys-img/google_apis_playstore/x86_64-35-ext15_r01.zip", 1766710562,
+     "47bd387a6865762f7ae051365a70a3dc1eea2fdb", L"system-images\\android-35-ext15\\google_apis_playstore",
+     L"system-images\\android-35-ext15\\google_apis_playstore\\x86_64\\system.img"},
 };
+const Package &IMAGE = PACKAGES[2];
+std::atomic<bool> g_imageJob{false};
 
 const char *CONFIG_TEMPLATE =
     "AvdId=Gaming_Phone\r\navd.ini.displayname=Velox\r\navd.ini.encoding=UTF-8\r\nPlayStore.enabled=true\r\n"
-    "abi.type=x86_64\r\nimage.sysdir.1=system-images\\android-35\\google_apis_playstore\\x86_64\\\r\ntag.display=Google Play\r\n"
+    "abi.type=x86_64\r\nimage.sysdir.1=system-images\\android-35-ext15\\google_apis_playstore\\x86_64\\\r\ntag.display=Google Play\r\n"
     "tag.id=google_apis_playstore\r\nhw.cpu.arch=x86_64\r\nhw.cpu.ncore=4\r\nhw.ramSize=4096\r\nvm.heapSize=576\r\n"
     "hw.gpu.enabled=yes\r\nhw.gpu.mode=host\r\ndisk.dataPartition.size=32G\r\nsdcard.size=2048M\r\nhw.sdCard=yes\r\n"
     "hw.device.manufacturer=Google\r\nhw.device.name=pixel_7\r\nhw.lcd.width=1080\r\nhw.lcd.height=2400\r\nhw.lcd.density=420\r\n"
@@ -209,7 +213,119 @@ void worker() {
     progress.running = false;
 }
 
+// Deletes a folder tree this setup created itself. Links are removed, never followed, so nothing
+// outside the folder can be touched even if something was linked into it meanwhile.
+void removeOwnTree(const std::wstring &dir) {
+    WIN32_FIND_DATAW f{};
+    HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &f);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            std::wstring name = f.cFileName;
+            if (name == L"." || name == L"..")
+                continue;
+            std::wstring path = dir + L"\\" + name;
+            bool directory = f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY;
+            if (f.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)
+                directory ? RemoveDirectoryW(path.c_str()) : DeleteFileW(path.c_str());
+            else if (directory)
+                removeOwnTree(path);
+            else {
+                SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+                DeleteFileW(path.c_str());
+            }
+        } while (FindNextFileW(h, &f));
+        FindClose(h);
+    }
+    RemoveDirectoryW(dir.c_str());
+}
+
+// Installs only the Android image into the SDK an existing phone already uses. It is unpacked
+// into a new staging folder and moved into place once complete and verified, so a half-unpacked
+// image is never mistaken for a usable one; the phone switches to it at its next start.
+void imageWorker(std::wstring sdk) {
+    struct Done {
+        ~Done() { g_imageJob = false; }
+    } done;
+    const std::wstring name = i18n::text(L"Android game update");
+    std::wstring parent = sdk + L"\\" + IMAGE.into, target = parent + L"\\x86_64", downloads = sdk + L"\\.velox-downloads";
+    if (imageInstalled(sdk)) {
+        progress.set(1.f, L"Done");
+        progress.done = true;
+        progress.running = false;
+        return;
+    }
+    if (exists(target))
+        return fail(i18n::text(L"An incomplete Android image is in ") + target + i18n::text(L". Remove that folder and try again."));
+    if (!writable(downloads) || !writable(parent))
+        return fail(i18n::text(L"Can't write to ") + sdk + i18n::text(L". Pick another folder."));
+    if (static_cast<uint64_t>(freeGB(sdk)) * (1ull << 30) < IMAGE.size * 2 + (2ull << 30))
+        return fail(i18n::text(L"Not enough free space on that drive. About ") + std::to_wstring((IMAGE.size * 2 >> 30) + 2) +
+                    i18n::text(L" GB are needed."));
+    std::wstring url = IMAGE.url, zip = downloads + L"\\" + url.substr(url.find_last_of(L'/') + 1), err;
+    bool ok = net::download(
+        url, zip, IMAGE.size, IMAGE.sha1, net::Hash::Sha1,
+        [&](uint64_t got, uint64_t total) {
+            progress.set(0.02f + 0.83f * (total ? float(got) / float(total) : 1.f),
+                         i18n::text(L"Downloading ") + name + L"  ·  " + mb(got) + i18n::text(L" of ") + mb(total));
+        },
+        &progress.cancel, err);
+    if (!ok)
+        return fail(progress.cancel ? i18n::text(L"Setup was cancelled.")
+                                    : L"Download of " + name + L" failed: " + err + i18n::text(L". Try again to continue where it stopped."));
+    progress.set(0.88f, L"Unpacking " + name + L"…");
+    GUID id{};
+    wchar_t text[40]{};
+    if (FAILED(CoCreateGuid(&id)) || !StringFromGUID2(id, text, 40))
+        return fail(i18n::text(L"Couldn't unpack ") + name + L".");
+    std::wstring staging = parent + L"\\.velox-staging-" + std::wstring(text).substr(1, 36);
+    if (!CreateDirectoryW(staging.c_str(), nullptr))
+        return fail(i18n::text(L"Couldn't unpack ") + name + L".");
+    bool unpacked = unzip(zip, staging) && exists(staging + L"\\x86_64\\system.img") && exists(staging + L"\\x86_64\\kernel-ranchu");
+    if (unpacked) {
+        // The same build Velox was tested with, not just any file that happens to unpack.
+        std::ifstream properties{std::filesystem::path(staging + L"\\x86_64\\build.prop")};
+        unpacked = false;
+        for (std::string line; std::getline(properties, line);)
+            if (line.rfind("ro.build.version.incremental=", 0) == 0) {
+                while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+                    line.pop_back();
+                unpacked = line.substr(29) == IMAGE_INCREMENTAL;
+                break;
+            }
+    }
+    if (!unpacked || !MoveFileExW((staging + L"\\x86_64").c_str(), target.c_str(), 0)) {
+        removeOwnTree(staging);
+        return fail(i18n::text(L"Couldn't unpack ") + name + L".");
+    }
+    RemoveDirectoryW(staging.c_str());
+    DeleteFileW(zip.c_str());
+    RemoveDirectoryW(downloads.c_str());
+    progress.set(1.f, L"Done");
+    progress.done = true;
+    progress.running = false;
+}
+
 } // namespace
+
+bool startImageUpdate(const std::wstring &sdk) {
+    if (sdk.empty() || progress.running.exchange(true))
+        return false;
+    g_imageJob = true;
+    progress.done = false;
+    progress.failed = false;
+    progress.cancel = false;
+    progress.set(0.01f, L"Preparing…");
+    std::thread(imageWorker, sdk).detach();
+    return true;
+}
+
+bool imageUpdateRunning() {
+    return g_imageJob;
+}
+
+uint64_t imageDownloadBytes() {
+    return IMAGE.size;
+}
 
 bool createPhoneAt(const std::wstring &base, std::wstring &error, const std::wstring &registeredFolder) {
     auto avdHome = base + L"\\avd", avdDir = avdHome + L"\\" + AVD_NAME + L".avd";

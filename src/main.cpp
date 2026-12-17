@@ -114,6 +114,7 @@ struct App {
     float updateProgress = 0;
     // setup
     bool licenseAccepted = false;
+    bool imageJob = false; // the Updates page started an Android image download (shares setup::progress)
     std::atomic<bool> licenseLoading{false};
     std::mutex licenseMutex;
     std::wstring pendingLicense;
@@ -443,7 +444,10 @@ void startPhone() {
     if (s.root && !rootReady()) {
         // Don't get stuck: start normally and say why.
         s.root = false;
-        say(i18n::text(L"The root image wasn't found, so the phone starts without root. Set up root again on the Phone page."), true);
+        say(rootOutdated()
+                ? i18n::text(L"Android was updated, so the phone starts without root. Use Set up root on the Phone page again.")
+                : i18n::text(L"The root image wasn't found, so the phone starts without root. Set up root again on the Phone page."),
+            true);
     }
     g.pendingSettings.reset();
     // The overlay may start before the worker gets its first time slice.
@@ -2633,9 +2637,10 @@ void drawPhone(gp::Graphics &gr) {
            [] { tool([] { experience::openSettings(reporter()); }); });
     float y = dp(96);
     bool ready = rootReady();
-    std::wstring rootSub = ready        ? i18n::text(L"Real root for testing. Banking apps and some games refuse rooted phones.")
-                           : g.set.root ? i18n::text(L"Root image not found. Turn this off to start normally, or set up root again.")
-                                        : i18n::text(L"Not set up on this PC yet.");
+    std::wstring rootSub = ready           ? i18n::text(L"Real root for testing. Banking apps and some games refuse rooted phones.")
+                           : rootOutdated() ? i18n::text(L"Android was updated. Set up root again so it matches the new Android build.")
+                           : g.set.root    ? i18n::text(L"Root image not found. Turn this off to start normally, or set up root again.")
+                                           : i18n::text(L"Not set up on this PC yet.");
     toggle(
         gr, gp::RectF(x, y, w, dp(56)), L"Root (Magisk)", rootSub, g.set.root, ready || g.set.root,
         [] {
@@ -2710,6 +2715,19 @@ void drawPhone(gp::Graphics &gr) {
     }
 }
 
+// The Android image this phone runs: 0 current, 1 the game update can be downloaded, 2 downloaded and
+// applied at the next start. Painting asks often; the files are looked at at most every two seconds.
+int androidUpdateState() {
+    static ULONGLONG at = 0;
+    static int value = 0;
+    if (at == 0 || GetTickCount64() - at > 2000) {
+        at = GetTickCount64();
+        // Extra phones share the main window's SDK; their Updates page points there.
+        value = !instances::id().empty() || !installed() || !imageUpdateNeeded() ? 0 : imageInstalled() ? 2 : 1;
+    }
+    return value;
+}
+
 void drawUpdates(gp::Graphics &gr) {
     const float x = X0(), w = CW();
     pageHeader(gr, i18n::text(L"Updates"), i18n::text(L"Velox keeps itself up to date."));
@@ -2750,6 +2768,54 @@ void drawUpdates(gp::Graphics &gr) {
             update::configured() && us != 1 && us != 4, [] { checkForUpdates(true); }, L"\xE72C");
     }
     y += dp(106);
+    // Android itself: Google's newer Android 15 build, whose ARM translator runs Unity games.
+    int android = androidUpdateState();
+    bool imageBusy = setup::imageUpdateRunning(), imageFailed = g.imageJob && !imageBusy && setup::progress.failed;
+    float notesHeight = 210;
+    if (android || imageBusy || imageFailed) {
+        card(gr, gp::RectF(x, y, w, dp(92)));
+        text(gr, android == 2 ? L"\xE73E" : L"\xE7FC", gp::RectF(x + dp(18), y, dp(56), dp(92)), *g.fIconBig,
+             android == 2 ? C_GOOD : C_ACCENT, gp::StringAlignmentCenter);
+        text(gr, i18n::text(L"Android game update"), gp::RectF(x + dp(90), y + dp(14), w - dp(300), dp(24)), *g.fBold, C_TEXT);
+        std::wstring detail;
+        if (imageBusy)
+            detail = setup::progress.text();
+        else if (imageFailed) {
+            std::lock_guard<std::mutex> l(setup::progress.lock);
+            detail = setup::progress.error;
+        } else if (android == 2)
+            detail = i18n::text(L"Ready. Your phone switches to it the next time it starts; apps, accounts and saves are kept.");
+        else
+            detail = i18n::text(L"Unity games such as Subway Surfers and Temple Run 2 can crash on this phone's Android build. "
+                                L"Google's newer Android 15 build fixes that; apps, accounts and saves are kept.");
+        text(gr, detail, gp::RectF(x + dp(90), y + dp(38), w - dp(300), dp(44)), *g.fSmall, imageFailed ? C_BAD : C_DIM,
+             gp::StringAlignmentNear, gp::StringAlignmentNear, true);
+        gp::RectF action(x + w - dp(196), y + dp(27), dp(180), dp(38));
+        if (imageBusy) {
+            gp::RectF bar(x + dp(90), y + dp(80), w - dp(300), dp(4));
+            roundFill(gr, bar, dp(2), C_CHIP);
+            gradientFill(gr, gp::RectF(bar.X, bar.Y, std::max(dp(4), bar.Width * setup::progress.fraction), bar.Height), dp(2));
+            button(gr, action, i18n::text(L"Cancel"), Btn::Secondary, true, [] { setup::progress.cancel = true; });
+        } else if (android == 1 || imageFailed) {
+            wchar_t size[32];
+            swprintf(size, std::size(size), L"  ·  %.1f GB", double(setup::imageDownloadBytes()) / 1e9);
+            button(
+                gr, action, std::wstring(imageFailed ? i18n::text(L"Try again") : i18n::text(L"Download")) + size, Btn::Primary,
+                !paths().sdk.empty(),
+                [] {
+                    if (!setup::startImageUpdate(paths().sdk)) {
+                        say(i18n::text(L"Another Android download is already running."), true);
+                        return;
+                    }
+                    g.imageJob = true;
+                    SetTimer(g.hwnd, TIMER_ANIM, 200, nullptr);
+                    refresh();
+                },
+                L"\xE896");
+        }
+        y += dp(106);
+        notesHeight = 104;
+    }
     toggle(
         gr, gp::RectF(x, y, w, dp(56)), i18n::text(L"Update automatically"),
         i18n::text(L"Downloads new versions in the background; they're signed and checked first."), g.set.autoUpdate, update::configured(),
@@ -2760,7 +2826,7 @@ void drawUpdates(gp::Graphics &gr) {
         L"\xE895");
     y += dp(72);
     label(gr, i18n::text(L"WHAT'S NEW"), x, y, w);
-    gp::RectF notes(x, y + dp(22), w, dp(210));
+    gp::RectF notes(x, y + dp(22), w, dp(notesHeight));
     card(gr, notes);
     // An update on its way shows what it brings; otherwise this version's changes.
     bool coming = !g.updateNotes.empty() && us >= 3 && us <= 5;
@@ -2776,7 +2842,7 @@ void drawUpdates(gp::Graphics &gr) {
     }
     button(gr, gp::RectF(x + w - dp(150), y - dp(7), dp(150), dp(28)), i18n::text(L"Full changelog"), Btn::Ghost, true, showChangelog,
            L"\xE8A5");
-    y += dp(244);
+    y += dp(notesHeight + 34);
     text(gr, L"Android Emulator and Android 15 by Google (Android SDK License). Magisk by topjohnwu and rootAVD by newbit (GPL-3.0).",
          gp::RectF(x, y, w - dp(110), dp(34)), *g.fTiny, C_FAINT, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
     button(gr, gp::RectF(x + w - dp(100), y - dp(4), dp(100), dp(28)), i18n::text(L"Open log"), Btn::Ghost, exists(paths().log),
@@ -2951,7 +3017,7 @@ void drawSidebar(gp::Graphics &gr, float H) {
         gp::ARGB fg = !en ? 0xFF3E4350 : sel ? C_TEXT : C_DIM;
         text(gr, PAGE_ICONS[p], gp::RectF(r.X + dp(12), r.Y, dp(20), r.Height), *g.fIcon, sel ? C_ACCENT : fg, gp::StringAlignmentCenter);
         text(gr, PAGE_NAMES[p], gp::RectF(r.X + dp(44), r.Y, r.Width - dp(50), r.Height), sel ? *g.fBold : *g.fText, fg);
-        if (p == UPDATES && (g.updateState == 5 || g.updateState == 3))
+        if (p == UPDATES && (g.updateState == 5 || g.updateState == 3 || androidUpdateState() == 1))
             gr.FillEllipse(&solid(C_GOOD), r.GetRight() - dp(20), r.Y + dp(16), dp(8), dp(8));
         y += dp(34);
     }
@@ -3449,7 +3515,15 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == TIMER_ANIM) {
             if (!setup::progress.running) {
                 KillTimer(hwnd, TIMER_ANIM);
-                if (setup::progress.done) {
+                if (g.imageJob) {
+                    // Only Android's image was added; the phone itself and its paths are unchanged.
+                    // A failure stays on the Updates page until the next attempt.
+                    if (setup::progress.done) {
+                        g.imageJob = false;
+                        say(running() ? i18n::text(L"The Android game update is ready. Restart the phone to apply it.")
+                                      : i18n::text(L"The Android game update is ready. It's applied the next time the phone starts."));
+                    }
+                } else if (setup::progress.done) {
                     findPaths();
                     if (g.set.autoStart)
                         PostMessageW(hwnd, WM_APP_REFRESH, 1, 0);

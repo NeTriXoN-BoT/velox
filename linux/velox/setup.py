@@ -15,6 +15,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 from .core import (
+    IMAGE,
     Cancelled,
     Paths,
     VeloxError,
@@ -289,9 +290,7 @@ class Setup:
             value.get("identity") == expected
             and (self.paths.sdk / "emulator/emulator").is_file()
             and (self.paths.sdk / "platform-tools/adb").is_file()
-            and (
-                self.paths.sdk / "system-images/android-35/google_apis_playstore/x86_64/system.img"
-            ).is_file()
+            and (self.paths.sdk / IMAGE / "system.img").is_file()
         )
 
     def verify_executable(self, relative: str) -> Path:
@@ -335,6 +334,12 @@ class Setup:
         if self.paths.sdk.exists():
             if self.installed():
                 return
+            record = read_json(self.paths.sdk / ".velox-sdk.json", {})
+            if str(record.get("identity", "")).startswith(self.lock["engine"] + "/"):
+                raise VeloxError(
+                    "Android needs the game compatibility update. Use Setup repair to keep the current "
+                    "SDK aside and install the verified update; phones keep their apps and saves."
+                )
             raise VeloxError(
                 "An incomplete SDK already exists. Use Setup repair to retain it and install a verified copy."
             )
@@ -356,7 +361,7 @@ class Setup:
                     report("Extracting " + package["name"], 0.75 + 0.07 * index)
                     target = staging / package["into"] if package["into"] else staging
                     unpack(archive, target, self.cancel)
-                image = staging / "system-images/android-35/google_apis_playstore/x86_64"
+                image = staging / IMAGE
                 if not (image / "system.img").is_file():
                     raise VeloxError("The Android system image was not extracted correctly.")
                 record = {

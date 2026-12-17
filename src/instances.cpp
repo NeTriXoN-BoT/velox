@@ -827,8 +827,9 @@ bool create(const std::wstring &sdk, const Report &report) {
         need(gate.locked, "Another phone is being prepared. Try again in a moment.");
         auto existing = list();
         need(existing.size() < 9, "This installation supports the main phone and eight additional phones.");
-        need(!sdk.empty() && exists(sdk + L"\\system-images\\android-35\\google_apis_playstore\\x86_64\\system.img"),
-             "Set up Android in the main Velox window first.");
+        need(!sdk.empty() && (imageInstalled(sdk) || !exists(sdk + L"\\" + LEGACY_IMAGE_DIR + L"\\system.img")),
+             "Get the Android game update on the Updates page first.");
+        need(!sdk.empty() && imageInstalled(sdk), "Set up Android in the main Velox window first.");
         need(sdk.find_first_of(L"\r\n") == std::wstring::npos && root().find_first_of(L"\r\n") == std::wstring::npos,
              "Instance folder paths cannot contain line breaks.");
         plain(root());

@@ -15,6 +15,7 @@ import uuid
 
 from . import disks
 from .core import (
+    IMAGE,
     INSTANCE,
     PACKAGE,
     Settings,
@@ -53,7 +54,6 @@ DISKS = frozenset(
         "vendor.img.qcow2",
     )
 )
-IMAGE = "system-images/android-35/google_apis_playstore/x86_64"
 HEX = re.compile(r"[a-f0-9]{64}\Z")
 SCHEDULE_ID = re.compile(r"[a-f0-9]{32}\Z")
 

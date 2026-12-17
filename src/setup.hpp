@@ -39,6 +39,11 @@ int freeGB(const std::wstring& folder);
 // The Android SDK License Agreement, read from Google's own package list.
 bool fetchLicense(std::wstring& text, std::wstring& error);
 void start();  // runs in the background; see progress
+// Downloads only the current Android image into an existing phone's SDK (see phone::IMAGE_DIR).
+// Shares `progress` with start(); returns false if setup is already running.
+bool startImageUpdate(const std::wstring& sdk);
+bool imageUpdateRunning();
+uint64_t imageDownloadBytes();
 bool enableHypervisor();  // asks Windows (with an admin prompt) to turn on Windows Hypervisor Platform
 
 }  // namespace phone::setup

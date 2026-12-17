@@ -20,6 +20,10 @@ from pathlib import Path
 
 from .core import (
     COMPONENT,
+    IMAGE,
+    IMAGE_INCREMENTAL,
+    LEGACY_IMAGE,
+    LEGACY_IMAGE_INCREMENTAL,
     DISPLAYS,
     INSTANCE,
     Paths,
@@ -610,7 +614,7 @@ class Phone:
             "avd.ini.encoding": "UTF-8",
             "PlayStore.enabled": "true",
             "abi.type": "x86_64",
-            "image.sysdir.1": "system-images/android-35/google_apis_playstore/x86_64/",
+            "image.sysdir.1": IMAGE + "/",
             "tag.display": "Google Play",
             "tag.id": "google_apis_playstore",
             "hw.cpu.arch": "x86_64",
@@ -648,10 +652,25 @@ class Phone:
             "runtime.network.latency": "none",
             "runtime.network.speed": "full",
         }
+        previous = existing.get("image.sysdir.1", "").replace("\\", "/").strip().rstrip("/")
+        marker = avd / "version_num.cache"
+        build = None
+        if previous and previous != IMAGE and marker.exists():
+            # The emulator recreates every writable disk when version_num.cache doesn't name the
+            # image's build, so the marker moves with the image. Disks of any other build stay as
+            # they are rather than being reset.
+            current = bounded_read(marker, 64).decode("ascii", "replace").strip()
+            if previous != LEGACY_IMAGE or current != LEGACY_IMAGE_INCREMENTAL:
+                raise VeloxError(
+                    "This phone's disks don't match its Android image, so the Android update wasn't applied."
+                )
+            build = IMAGE_INCREMENTAL
         existing.update(values)
         atomic_bytes(
             config, "".join(f"{key}={value}\n" for key, value in existing.items()).encode()
         )
+        if build is not None:
+            atomic_bytes(marker, (build + "\n").encode())
         atomic_bytes(
             home / "avd/Gaming_Phone.ini",
             f"avd.ini.encoding=UTF-8\npath={avd}\npath.rel=avd/Gaming_Phone.avd\ntarget=android-35\n".encode(),

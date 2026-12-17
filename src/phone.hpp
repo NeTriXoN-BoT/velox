@@ -84,7 +84,20 @@ const Paths &paths();
 void findPaths();
 bool installed();                           // the SDK and the phone were found
 bool useSdkFolder(const std::wstring &dir); // an existing Android SDK picked by the user (must be Google-signed)
-bool rootReady();
+bool rootReady();                           // a root image patched from this phone's current Android image
+bool rootOutdated();                        // a root image exists, but it was patched from another Android image
+
+// ---- the Android image (relative to the SDK)
+
+// Android 15 r09 ("android-35") ships an ARM translator that crashes or hangs Unity/IL2CPP games
+// on launch. Google's later Android 15 build (ext15) carries a translator that runs them, so new
+// phones use it and existing phones move to it at their next start (apps, accounts and saves stay).
+constexpr const wchar_t *IMAGE_DIR = L"system-images\\android-35-ext15\\google_apis_playstore\\x86_64";
+constexpr const wchar_t *LEGACY_IMAGE_DIR = L"system-images\\android-35\\google_apis_playstore\\x86_64";
+constexpr const char *IMAGE_INCREMENTAL = "13139635", *LEGACY_IMAGE_INCREMENTAL = "12592187";
+std::wstring phoneImage();                                // this phone's image from its config.ini; IMAGE_DIR if unset
+bool imageInstalled(const std::wstring &sdk = paths().sdk); // IMAGE_DIR is fully unpacked in that SDK
+bool imageUpdateNeeded();                                 // this phone still runs the legacy image
 
 // ---- running the phone
 

@@ -687,7 +687,7 @@ int cpuListCount(const std::string &text) {
 void loadCpuCapability() {
     g_cpuLimit = MAX_CPU_CORES;
     g_cpuCapabilityKey.clear();
-    auto kernel = g_paths.sdk + L"\\system-images\\android-35\\google_apis_playstore\\x86_64\\kernel-ranchu";
+    auto kernel = g_paths.sdk + L"\\" + phoneImage() + L"\\kernel-ranchu";
     auto digest = net::hashFile(kernel, net::Hash::Sha256);
     if (digest.empty())
         return;
@@ -793,9 +793,151 @@ bool useSdkFolder(const std::wstring &dir) {
 bool installed() {
     return !g_paths.sdk.empty() && !g_paths.avdDir.empty();
 }
-bool rootReady() {
-    return exists(g_paths.rootImage);
+
+namespace {
+// "system-images/android-35/.../x86_64/" and "system-images\android-35\...\x86_64" name the same image.
+std::wstring canonicalImage(std::wstring image) {
+    for (auto &c : image)
+        if (c == L'/')
+            c = L'\\';
+    while (!image.empty() && (image.back() == L'\\' || image.back() == L' ' || image.back() == L'\r'))
+        image.pop_back();
+    while (!image.empty() && image.front() == L' ')
+        image.erase(0, 1);
+    return image;
 }
+bool sameImage(const std::wstring &a, const std::wstring &b) {
+    auto x = canonicalImage(a), y = canonicalImage(b);
+    return CompareStringOrdinal(x.c_str(), int(x.size()), y.c_str(), int(y.size()), TRUE) == CSTR_EQUAL;
+}
+std::string imageIncremental(const std::wstring &folder) {
+    std::ifstream properties{std::filesystem::path(folder + L"\\build.prop")};
+    for (std::string line; std::getline(properties, line);)
+        if (line.rfind("ro.build.version.incremental=", 0) == 0) {
+            line = line.substr(29);
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+                line.pop_back();
+            return line;
+        }
+    return {};
+}
+std::string firstLine(const std::wstring &file) {
+    std::ifstream in{std::filesystem::path(file)};
+    std::string line;
+    std::getline(in, line);
+    while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+        line.pop_back();
+    return line;
+}
+} // namespace
+
+std::wstring phoneImage() {
+    // Painting asks often; re-read config.ini only when it changed.
+    static std::mutex lock;
+    static std::wstring cachedFile, cachedImage;
+    static FILETIME cachedTime{};
+    std::wstring file = g_paths.avdDir + L"\\config.ini";
+    WIN32_FILE_ATTRIBUTE_DATA attributes{};
+    bool known = GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &attributes) != 0;
+    std::lock_guard<std::mutex> guard(lock);
+    if (known && file == cachedFile && CompareFileTime(&attributes.ftLastWriteTime, &cachedTime) == 0)
+        return cachedImage;
+    std::wstring image = IMAGE_DIR;
+    std::ifstream config{std::filesystem::path(file)};
+    for (std::string line; std::getline(config, line);) {
+        size_t eq = line.find('=');
+        if (eq == std::string::npos)
+            continue;
+        std::string key = line.substr(0, eq);
+        while (!key.empty() && key.back() == ' ')
+            key.pop_back();
+        if (key == "image.sysdir.1") {
+            auto value = canonicalImage(widen(line.substr(eq + 1)));
+            if (!value.empty())
+                image = value;
+            break;
+        }
+    }
+    cachedFile = known ? file : std::wstring();
+    cachedTime = attributes.ftLastWriteTime;
+    cachedImage = image;
+    return image;
+}
+bool imageInstalled(const std::wstring &sdk) {
+    // The folder appears only after a verified, complete unpack (setup moves it into place).
+    std::wstring dir = sdk + L"\\" + IMAGE_DIR;
+    return !sdk.empty() && exists(dir + L"\\system.img") && exists(dir + L"\\kernel-ranchu") &&
+           imageIncremental(dir) == IMAGE_INCREMENTAL;
+}
+bool imageUpdateNeeded() {
+    return installed() && sameImage(phoneImage(), LEGACY_IMAGE_DIR);
+}
+
+bool rootReady() {
+    if (!exists(g_paths.rootImage))
+        return false;
+    // A patched ramdisk carries the kernel modules of the image it came from, so it only boots
+    // with that image. Root set up before the image was recorded came from the legacy image.
+    std::wstring base = readStr(L"launcher", L"rootbase");
+    return sameImage(base.empty() ? std::wstring(LEGACY_IMAGE_DIR) : base, phoneImage());
+}
+bool rootOutdated() {
+    return exists(g_paths.rootImage) && !rootReady();
+}
+
+namespace {
+// Moves a phone from the legacy image to IMAGE_DIR, like an Android system update: the phone's
+// own disks (apps, accounts, saves) stay. The emulator recreates every writable disk when
+// version_num.cache doesn't name the image's build, so the marker moves together with the image.
+bool migrateImage(std::wstring &error) {
+    if (!sameImage(phoneImage(), LEGACY_IMAGE_DIR) || !imageInstalled(g_paths.sdk))
+        return true;
+    const std::wstring config = g_paths.avdDir + L"\\config.ini", marker = g_paths.avdDir + L"\\version_num.cache";
+    std::string currentBuild = exists(marker) ? firstLine(marker) : std::string();
+    if (!currentBuild.empty() && currentBuild != LEGACY_IMAGE_INCREMENTAL) {
+        // Disks that belong to some other build: leave them exactly as they are.
+        error = i18n::text(L"This phone's disks don't match its Android image, so the Android update wasn't applied.");
+        return false;
+    }
+    std::ifstream in{std::filesystem::path(config), std::ios::binary};
+    std::string original((std::istreambuf_iterator<char>(in)), {});
+    in.close();
+    if (original.empty()) {
+        error = i18n::text(L"Couldn't save the phone's settings (config.ini).");
+        return false;
+    }
+    std::string updated;
+    std::istringstream lines(original);
+    bool replaced = false;
+    for (std::string line; std::getline(lines, line);) {
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        if (line.rfind("image.sysdir.1", 0) == 0 && line.find('=') != std::string::npos) {
+            line = "image.sysdir.1=" + narrow(IMAGE_DIR) + "\\";
+            replaced = true;
+        }
+        updated += line + "\r\n";
+    }
+    if (!replaced)
+        updated += "image.sysdir.1=" + narrow(IMAGE_DIR) + "\\\r\n";
+    distrustSnapshot(); // a quick-boot snapshot of the old system must never be resumed
+    if (!net::writeFile(config, updated.data(), updated.size())) {
+        error = i18n::text(L"Couldn't save the phone's settings (config.ini).");
+        return false;
+    }
+    if (!currentBuild.empty()) {
+        std::string build = std::string(IMAGE_INCREMENTAL) + "\n";
+        if (!net::writeFile(marker, build.data(), build.size())) {
+            // Never leave the new image with the old marker: that combination resets the disks.
+            net::writeFile(config, original.data(), original.size());
+            error = i18n::text(L"Couldn't update the phone's Android build marker. Nothing was changed.");
+            return false;
+        }
+    }
+    loadCpuCapability(); // the CPU limit learned is tied to the image's kernel
+    return true;
+}
+} // namespace
 
 // ------------------------------------------------------------------------------------------
 // Processes
@@ -1764,10 +1906,11 @@ bool repairStartup(const Settings &settings, const Report &report) {
     report(i18n::text(L"Startup repaired. The next start uses a full boot; apps and saves are kept."), false);
     return true;
 }
-void start(const Settings &s, const Report &report) {
+void start(const Settings &requested, const Report &report) {
     struct ResetCancel {
         ~ResetCancel() { cancelStart = false; }
     } resetCancel;
+    Settings s = requested;
     backgroundPolicy(s.backgroundRate, s.backgroundMute, s.rate);
     setAutoRotation(s.autoRotate);
     setGestureNavigation(s.gestureNavigation, s.reverseButtons);
@@ -1812,8 +1955,19 @@ void start(const Settings &s, const Report &report) {
     std::wstring configurationError;
     if (!prepareAndroidConfig(configurationError))
         return fail(configurationError);
+    bool wasLegacy = imageUpdateNeeded();
+    if (!migrateImage(configurationError))
+        return fail(configurationError);
+    if (wasLegacy && !imageUpdateNeeded())
+        report(i18n::text(L"Android was updated for game compatibility. Apps, accounts and saves are kept."), false);
     if (!writeConfig(s))
         return fail(i18n::text(L"Couldn't save the phone's settings (config.ini)."));
+    if (s.root && rootOutdated()) {
+        // Root patched for the previous Android build can't boot this one. Don't get stuck.
+        s.root = false;
+        running.root = false;
+        report(i18n::text(L"Android was updated, so the phone starts without root. Use Set up root on the Phone page again."), true);
+    }
     if (s.root && !rootReady())
         return fail(i18n::text(L"Root isn't set up yet. Start the phone without root and use Set up root."));
     std::wstring sig = signature(s);
@@ -1954,6 +2108,10 @@ void start(const Settings &s, const Report &report) {
         else if (presentCpu > 0 && presentCpu < requestedCpu)
             report(i18n::text(L"Android limited this phone to ") + std::to_wstring(presentCpu) +
                        i18n::text(L" CPU cores. Unsupported choices are now disabled."),
+                   false);
+        else if (imageUpdateNeeded())
+            report(std::wstring(buf) + L"  ·  " +
+                       i18n::text(L"Games may crash on this Android build. Get the Android game update on the Updates page."),
                    false);
         else
             report(buf, false);
@@ -3064,7 +3222,9 @@ bool setupRoot(const Report &report) {
         report(i18n::text(L"Couldn't download Magisk: ") + err, true);
         return false;
     }
-    std::wstring stock = g_paths.sdk + L"\\system-images\\android-35\\google_apis_playstore\\x86_64\\ramdisk.img";
+    // Patch the ramdisk of the image this phone boots; rootReady() ties the result to that image.
+    const std::wstring image = phoneImage();
+    std::wstring stock = g_paths.sdk + L"\\" + image + L"\\ramdisk.img";
     if (!exists(stock)) {
         report(i18n::text(L"The phone's ramdisk wasn't found."), true);
         return false;
@@ -3085,6 +3245,7 @@ bool setupRoot(const Report &report) {
         report(i18n::text(L"Couldn't copy the root tools to the phone."), true);
         return false;
     }
+    // On the phone rootAVD patches the pushed ramdisk.img; this path is only its file-name label.
     out = adb(L"shell \"cd " + W + L" && MAGISKVERCHOOSEN=false AVDIsOnline=false sh " + W +
                   L"/rootAVD.sh system-images/android-35/google_apis_playstore/x86_64/ramdisk.img 2>&1\"",
               300000);
@@ -3123,6 +3284,7 @@ bool setupRoot(const Report &report) {
     adb(L"shell rm -rf " + W);
     g_paths.rootImage = img;
     writeStr(L"launcher", L"rootimage", img);
+    writeStr(L"launcher", L"rootbase", image);
     report(i18n::text(L"Root is ready. Turn on Root and restart the phone."), false);
     return true;
 }
