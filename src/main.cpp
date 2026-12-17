@@ -2008,8 +2008,8 @@ void drawDisplay(gp::Graphics &gr) {
     float y = dp(118) + 2 * (ch + dp(8)) + dp(14);
     label(gr, L"REFRESH RATE", x, y, w);
     // Measured on Subway Surfers: Android paces games at whole fractions of the display rate, so
-    // its 30 FPS ran at 24 FPS at 144 Hz (and Quad HD+ at 144 Hz kept about five CPU cores busy),
-    // while 60 and 120 Hz held 30 FPS at any resolution.
+    // its 30 FPS menu ran at 24 FPS at 144 Hz, while 60 and 120 Hz held 30 FPS at any resolution
+    // and the owner's phone at Quad HD+ 120 Hz ran both test games at about 61 FPS.
     std::wstring rateNote = L"Your monitor: " + std::to_wstring(host().monitorHz) + L" Hz";
     bool rateWarning = true;
     if (g.set.rate == 144)
