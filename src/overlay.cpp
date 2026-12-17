@@ -254,8 +254,8 @@ void runBootScreen(std::wstring subtitle, bool round, bool preview, int style) {
                 art::roundRectPath(clip, gp::RectF(0, 0, static_cast<float>(W), static_cast<float>(H)), std::min(W, H) * 0.075f);
                 g.SetClip(&clip);
             }
-            std::wstring status = preview ? (t < 1.5f  ? i18n::text(L"Starting Android")
-                                             : t < 4.f ? i18n::text(L"Loading apps and services")
+            std::wstring status = preview ? (t < 1.5f  ? L"Starting Android"
+                                             : t < 4.f ? L"Loading apps and services"
                                                        : L"Ready")
                                           : boot.text();
             int pct = static_cast<int>(shownProgress * 100 + 0.5f);

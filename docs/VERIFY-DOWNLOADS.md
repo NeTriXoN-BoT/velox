@@ -1,6 +1,6 @@
 # Verify a Velox download before opening it
 
-[Deutsch](VERIFY-DOWNLOADS.de.md) · [Official downloads](https://github.com/NeTriXoN-BoT/velox/releases/latest)
+[Official downloads](https://github.com/NeTriXoN-BoT/velox/releases/latest)
 
 ## Why Windows may warn you
 

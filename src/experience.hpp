@@ -12,7 +12,6 @@ struct GuestPreferences {
     uint64_t revision = 0;
     int navigation = 0;
     bool rotate = true;
-    int language = 0;
 };
 bool validComponent(const std::wstring &component);
 void load();

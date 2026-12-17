@@ -96,7 +96,7 @@ Use an owned hidden test phone and the posted-message/offline UI helpers. Do not
 the owner's mouse or take foreground focus to test mouse capture.
 
 Native app metadata is supplied by Android and may use the user's language. Velox's
-own interface offers English and German. Some games may restrict emulators or mapped input; this
+own interface is in English. Some games may restrict emulators or mapped input; this
 feature does not bypass their restrictions.
 
-Velox offers English and German in desktop System and in Velox Settings. The per-phone language uses the same revision-checked bridge as orientation and navigation. Switching languages refreshes visible controls without changing Android system locale or third-party app names. Desktop resolution in the performance summary is the current mode of the screen containing Velox; recommendations leave Windows headroom and subtract allocations for other active Velox phones. The toolbar Screen resolution action opens Display.
+Desktop resolution in the performance summary is the current mode of the screen containing Velox; recommendations leave Windows headroom and subtract allocations for other active Velox phones. The toolbar Screen resolution action opens Display.

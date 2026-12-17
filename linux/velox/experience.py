@@ -133,23 +133,18 @@ class Experience:
             .strip()
             .split("\t")
         )
-        if len(fields) != 4 or not all(re.fullmatch(r"[0-9]{1,19}", field) for field in fields):
+        if len(fields) != 3 or not all(re.fullmatch(r"[0-9]{1,19}", field) for field in fields):
             raise VeloxError("The Android preference response was invalid.")
-        revision, navigation, rotate, language = map(int, fields)
+        revision, navigation, rotate = map(int, fields)
         if (
             revision > 2**63 - 1
             or navigation not in (0, 1, 2)
             or rotate not in (0, 1)
-            or language not in (0, 1)
         ):
             raise VeloxError("The Android preferences are outside the supported range.")
         state = read_json(self.state_path, {})
         previous = state.get("revision", 0)
-        host_values = [
-            settings.navigation,
-            int(settings.auto_rotate),
-            int(settings.language == "de"),
-        ]
+        host_values = [settings.navigation, int(settings.auto_rotate)]
         if not from_host and revision == previous and state.get("settings") == host_values:
             return settings
         if not from_host and revision > previous:
@@ -157,7 +152,6 @@ class Experience:
                 settings,
                 navigation=navigation,
                 auto_rotate=bool(rotate),
-                language="de" if language else "en",
             )
             if not self.phone.paths.save_if_current(self.phone.identity, settings, updated):
                 return self.phone.paths.settings(self.phone.identity)
@@ -168,10 +162,9 @@ class Experience:
                     live,
                     navigation=settings.navigation,
                     auto_rotate=settings.auto_rotate,
-                    language=settings.language,
                 )
             )
-        argument = f"{settings.navigation},{int(settings.auto_rotate)},{revision},{int(settings.language == 'de')}"
+        argument = f"{settings.navigation},{int(settings.auto_rotate)},{revision}"
         result = self.phone.shell(
             "content call --uri content://app.velox.home.bridge --method sync --arg "
             + shlex.quote(argument),
@@ -183,11 +176,7 @@ class Experience:
             self.state_path,
             {
                 "revision": revision,
-                "settings": [
-                    settings.navigation,
-                    int(settings.auto_rotate),
-                    int(settings.language == "de"),
-                ],
+                "settings": [settings.navigation, int(settings.auto_rotate)],
             },
         )
         return settings

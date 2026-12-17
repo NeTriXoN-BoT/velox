@@ -10,7 +10,7 @@
 
 > [!IMPORTANT]
 > **Windows publisher warning:** `Velox.exe` and the installer are currently **unsigned**. Windows may show **“Unknown publisher”** or **“Windows protected your PC.”**
-> Before opening a download, check its SHA-256 against [SHA256SUMS.txt from the same release](https://github.com/NeTriXoN-BoT/velox/releases/download/v2.7.0/SHA256SUMS.txt). Follow the [verification and Windows warning guide](docs/VERIFY-DOWNLOADS.md) ([Deutsch](docs/VERIFY-DOWNLOADS.de.md)).
+> Before opening a download, check its SHA-256 against [SHA256SUMS.txt from the same release](https://github.com/NeTriXoN-BoT/velox/releases/download/v2.7.0/SHA256SUMS.txt). Follow the [verification and Windows warning guide](docs/VERIFY-DOWNLOADS.md).
 
 <details>
 <summary>Quick check before installing (PowerShell)</summary>
@@ -44,7 +44,7 @@ After checking the source and hash, if you choose to proceed and SmartScreen off
   <a href="https://github.com/NeTriXoN-BoT/velox/actions/workflows/checks.yml"><img alt="Source checks" src="https://github.com/NeTriXoN-BoT/velox/actions/workflows/checks.yml/badge.svg"></a>
 </p>
 
-<p align="center"><b>English · <a href="README.de.md">Deutsch</a></b> &nbsp;|&nbsp; <a href="docs/BUILD.md">Build from source</a> &nbsp;|&nbsp; <a href="CHANGELOG.txt">Changelog</a></p>
+<p align="center"><a href="docs/BUILD.md">Build from source</a> &nbsp;|&nbsp; <a href="CHANGELOG.txt">Changelog</a></p>
 
 Velox is an open-source Android gaming workspace for Windows and Linux. It brings a real Android 15 phone with Google Play into a custom desktop interface, with a game library, input mapping, controllers, independent phones and recovery tools.
 
@@ -63,7 +63,7 @@ Windows uses a native C++/Win32 launcher; Linux uses a Qt interface with an Open
 | **Remove a phone** | Stop an additional phone, close its controls and use Remove phone. Its managed folder moves to the Windows Recycle Bin for recovery. |
 | **Adaptive performance** | Hardware-aware recommendations, GPU graphics, up to 144 Hz, and configurable CPU/RAM allocations with Windows headroom. |
 | **Display and navigation** | Automatic game orientation, resolution controls, gestures or either three-button order. Reversed buttons require optional root. |
-| **Velox Home and Settings** | Optional Android home screen, coordinated preferences, English and German, and access to Android settings. |
+| **Velox Home and Settings** | Optional Android home screen, coordinated preferences and access to Android settings. |
 | **Recovery** | Verified cold backups, staged restore, interrupted-restore recovery and Undo while preserving the original phone. |
 | **Your look** | Custom toolbar, cursors, boot screens, four distinct Velox-chan wallpapers and your own pictures. |
 | **Convenient imports** | APK, APKS, XAPK, APKM, OBB and ordinary files; screenshots and recordings from the toolbar. |
@@ -74,12 +74,12 @@ Windows uses a native C++/Win32 launcher; Linux uses a Qt interface with an Open
 
 ![Velox phone management](docs/assets/phone-management.png)
 
-Read the [phone management guide](docs/PHONE-MANAGEMENT.md) ([Deutsch](docs/PHONE-MANAGEMENT.de.md)) for what is copied, what stays private and how Undo works.
+Read the [phone management guide](docs/PHONE-MANAGEMENT.md) for what is copied, what stays private and how Undo works.
 
 ### Get started
 
 1. Download the **installer** or **portable ZIP** and [verify it before opening](docs/VERIFY-DOWNLOADS.md). Then run the installer for a per-user installation, or extract the ZIP into a writable folder.
-2. Open **Velox**, choose English or Deutsch, and accept Google's SDK terms to download and set up Android.
+2. Open **Velox** and accept Google's SDK terms to download and set up Android.
 3. If prompted, enable Windows Hypervisor Platform and restart. Virtualization must also be enabled in firmware.
 4. The main phone starts after setup. Sign in to Google Play and install your games.
 

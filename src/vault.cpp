@@ -45,7 +45,7 @@ struct Job {
         acquired = !progress.running.exchange(true);
         if (acquired) {
             progress.cancel = false;
-            progress.set(0, i18n::text(L"Preparing the vault…"));
+            progress.set(0, L"Preparing the vault…");
         }
     }
     ~Job() {
@@ -557,7 +557,7 @@ void rollback(const Report &report) {
     put(journal, L"restore", L"state", L"rolled-back");
     flushIni(journal);
     presets::invalidate();
-    report(i18n::text(L"Previous phone and profiles restored. Both phone-data folders remain intact."), false);
+    report(L"Previous phone and profiles restored. Both phone-data folders remain intact.", false);
 }
 } // namespace
 std::wstring folder() {
@@ -592,7 +592,7 @@ Entry inspect(const std::wstring &path) {
         e.files = m.files.size();
         e.valid = true;
     } catch (...) {
-        e.created = i18n::text(L"Needs attention");
+        e.created = L"Needs attention";
     }
     return e;
 }
@@ -760,7 +760,7 @@ bool createBackup(bool automatic, const Report &report) {
             checkCancel();
             auto path = m.image + L"\\" + name;
             noLinks(path);
-            progress.set(.65f, i18n::text(L"Recording Android image identity…"));
+            progress.set(.65f, L"Recording Android image identity…");
             auto hash = checksum(path);
             demand(hash.size() == 64, "Couldn't fingerprint the Android system image.");
             m.bases.push_back({name, fs::file_size(path), hash});
@@ -776,10 +776,10 @@ bool createBackup(bool automatic, const Report &report) {
             FILETIME now{};
             GetSystemTimeAsFileTime(&now);
             put(config(), L"schedule", L"last", std::to_wstring(((uint64_t(now.dwHighDateTime) << 32) | now.dwLowDateTime) / 10000000));
-            put(config(), L"schedule", L"status", i18n::text(L"Scheduled backup verified."));
+            put(config(), L"schedule", L"status", L"Scheduled backup verified.");
         }
-        progress.set(1, i18n::text(L"Backup complete · file integrity verified"));
-        report(i18n::text(L"Private phone backup created and verified."), false);
+        progress.set(1, L"Backup complete · file integrity verified");
+        report(L"Private phone backup created and verified.", false);
         return true;
     } catch (const std::exception &e) {
         report(widen(e.what()), true);
@@ -943,10 +943,10 @@ bool copyPhone(const Paths &source, const std::wstring &destination, const Repor
         }
         checkCancel();
         configureCopy(destination, m, m.image);
-        progress.set(1, i18n::text(L"Phone copy verified · original kept intact"));
+        progress.set(1, L"Phone copy verified · original kept intact");
         return true;
     } catch (const std::exception &e) {
-        report(widen(e.what()) + (created ? std::wstring(L"\n") + i18n::text(L"Incomplete copy retained at: ") + destination : L""), true);
+        report(widen(e.what()) + (created ? std::wstring(L"\n") + L"Incomplete copy retained at: " + destination : L""), true);
         return false;
     }
 }
@@ -957,8 +957,8 @@ bool verify(const std::wstring &backup, const Report &report) {
     try {
         auto m = readManifest(backup);
         verifyFiles(backup, m, 0, .99f);
-        progress.set(1, i18n::text(L"File integrity verified"));
-        report(i18n::text(L"Every backed-up file matches its SHA-256 checksum."), false);
+        progress.set(1, L"File integrity verified");
+        report(L"Every backed-up file matches its SHA-256 checksum.", false);
         return true;
     } catch (const std::exception &e) {
         report(widen(e.what()), true);
@@ -1011,7 +1011,7 @@ std::optional<std::wstring> prepare(const std::wstring &backup, const Report &re
                 holdPrepared(entry.path().wstring());
         }
         pending.path = absolute(target);
-        progress.set(1, i18n::text(L"Recovery copy ready · original phone untouched"));
+        progress.set(1, L"Recovery copy ready · original phone untouched");
         return target;
     } catch (const std::exception &e) {
         pending.clear();
@@ -1080,7 +1080,7 @@ bool activate(const std::wstring &target, const Report &report) {
         }
         pending.clear();
         presets::invalidate();
-        report(i18n::text(L"Recovered phone selected. The previous phone is intact; Undo restore returns to it."), false);
+        report(L"Recovered phone selected. The previous phone is intact; Undo restore returns to it.", false);
         return true;
     } catch (const std::exception &e) {
         pending.clear();
@@ -1137,7 +1137,7 @@ bool recoverInterrupted(const Report &report) {
 }
 std::wstring diagnostics() {
     std::wstring result = L"Velox " GP_VERSION_WSTRING L"\r\n" + hostSummary() + L"\r\nPhone state: " +
-                          (state == State::Running   ? i18n::text(L"Running")
+                          (state == State::Running   ? L"Running"
                            : state == State::Stopped ? L"Stopped"
                                                      : L"Changing state") +
                           L"\r\n\r\n";

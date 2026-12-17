@@ -81,7 +81,6 @@ class RecoveryUI:
                     window.settings = window.hub.paths.settings(identity)
                 except (OSError, VeloxError):
                     window.settings = Settings()
-                window.tr.language = window.settings.language
                 try:
                     window.apps = Experience(phone).library()
                 except (OSError, VeloxError):
@@ -482,6 +481,4 @@ class RecoveryUI:
 
     def date(self, timestamp):
         date = datetime.datetime.fromtimestamp(timestamp).astimezone()
-        return date.strftime(
-            "%d.%m.%Y · %H:%M" if self.window.tr.language == "de" else "%Y-%m-%d · %H:%M"
-        )
+        return date.strftime("%Y-%m-%d · %H:%M")

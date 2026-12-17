@@ -10,13 +10,7 @@ import android.widget.*;
 public class SettingsActivity extends Activity {
     LinearLayout root;
     android.content.SharedPreferences prefs;
-    final android.os.Handler languageHandler=new android.os.Handler(android.os.Looper.getMainLooper());
-    final Runnable languageRefresh=()->build();
-    final android.content.SharedPreferences.OnSharedPreferenceChangeListener changes=(p,key)->{
-        if("language".equals(key)) { languageHandler.removeCallbacks(languageRefresh); languageHandler.post(languageRefresh); }
-    };
-    protected void onResume(){super.onResume();prefs.registerOnSharedPreferenceChangeListener(changes);build();}
-    protected void onPause(){super.onPause();prefs.unregisterOnSharedPreferenceChangeListener(changes);languageHandler.removeCallbacks(languageRefresh);}
+    protected void onResume(){super.onResume();build();}
     public void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = Catalog.prefs(this);
@@ -35,7 +29,7 @@ public class SettingsActivity extends Activity {
     }
     void toggle(String title, String key, boolean def, boolean desktop) {
         Switch sw = new Switch(this);
-        sw.setText(Strings.text(this,title));
+        sw.setText(title);
         sw.setTextSize(15);
         sw.setTextColor(Design.TEXT);
         sw.setChecked(prefs.getBoolean(key, def));
@@ -63,7 +57,7 @@ void androidPage(String action) {
     try {
         startActivity(new Intent(action));
     } catch (Exception e) {
-        Toast.makeText(this, Strings.text(this,"This setting isn't available on this phone."), Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "This setting isn't available on this phone.", Toast.LENGTH_SHORT).show();
     }
 }
 void build() {
@@ -75,23 +69,14 @@ void build() {
     Design.screen(this, scroll, false);
     Design.header(this, root, "Velox Settings", "MAKE THIS PHONE YOURS");
     action("Back to Velox Home", () -> startActivity(new Intent(this, HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)));
-    section("Velox language", "Choose English or German for Velox. Android's system language stays as it is.");
-    String[] languages={"English","Deutsch"};
-    for(int n=0;n<languages.length;n++) {
-        final int selected=n;
-        root.addView(Design.button(this,languages[n],prefs.getInt("language",0)==n,()->{
-            synchronized(Catalog.SETTINGS_LOCK){prefs.edit().putInt("language",selected).putLong("revision",Catalog.nextRevision(this)).apply();}
-        }),new LinearLayout.LayoutParams(-1,-2));
-        Design.gap(root,7);
-    }
     section("Your play space", "Appearance and layout for Velox Home.");
     toggle("Show clock and date", "clock", true, false);
     toggle("Larger app tiles", "largeTiles", false, false);
     action("Choose wallpaper", () -> {
         try {
-            startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), Strings.text(this,"Choose wallpaper")));
+            startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Choose wallpaper"));
         } catch (Exception e) {
-            Toast.makeText(this, Strings.text(this,"Choose a wallpaper from Look in desktop Velox."), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Choose a wallpaper from Look in desktop Velox.", Toast.LENGTH_LONG).show();
         }
     });
     section("Game orientation", "These controls sync with desktop Velox while it is connected.");

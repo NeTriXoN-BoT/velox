@@ -228,7 +228,7 @@ Specs specs() {
         return cached;
     const HostInfo &h = host();
     Specs s;
-    s.cpu = (h.cpu.empty() ? i18n::text(L"Processor") : h.cpu) + L"  ·  " + std::to_wstring(h.cores) + L"C / " +
+    s.cpu = (h.cpu.empty() ? L"Processor" : h.cpu) + L"  ·  " + std::to_wstring(h.cores) + L"C / " +
             std::to_wstring(h.threads) + L"T";
     s.gpu = (h.gpu.empty() ? L"Basic display adapter" : h.gpu) + (h.vramMB ? L"  ·  " + gb(h.vramMB / 1024.0) : L"");
     s.memory = std::to_wstring(h.ramGB) + L" GB";
@@ -246,9 +246,9 @@ Specs specs() {
     s.virtualization = h.hypervisor ? L"Hypervisor Platform  ·  on" : L"Hypervisor Platform  ·  off";
     const Paths &p = paths();
     std::wstring api = readProperty(p.sdk + L"\\" + phoneImage() + L"\\source.properties", "AndroidVersion.ApiLevel");
-    s.android = api.empty() ? i18n::text(L"Not installed") : L"Android 15  ·  Google Play";
+    s.android = api.empty() ? L"Not installed" : L"Android 15  ·  Google Play";
     std::wstring emu = readProperty(p.sdk + L"\\emulator\\source.properties", "Pkg.Revision");
-    s.emulator = emu.empty() ? i18n::text(L"Not installed") : L"Emulator " + emu;
+    s.emulator = emu.empty() ? L"Not installed" : L"Emulator " + emu;
     if (!p.sdk.empty())
         done = true;
     cached = s;

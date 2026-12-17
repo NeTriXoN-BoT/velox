@@ -13,7 +13,6 @@ std::mutex catalogLock, installLock;
 std::vector<AppInfo> catalog;
 std::atomic<bool> refreshWanted{true}, busy{false};
 std::atomic<DWORD> readyPid{0};
-std::atomic<int> hostLanguage{0};
 std::atomic<int> hostNav{0};
 std::atomic<bool> hostRotate{true};
 std::wstring apkPath;
@@ -215,7 +214,7 @@ bool ensureCompanion(const Report &report) {
     }
     auto hello = adb(L"shell content call --uri content://app.velox.home.bridge --method hello", 5000);
     if (hello.find(narrow(VELOX_COMPANION_ID)) == std::string::npos) {
-        report(i18n::text(L"Velox Home isn't ready yet. Reconnecting shortly."), true);
+        report(L"Velox Home isn't ready yet. Reconnecting shortly.", true);
         return false;
     }
     apkPath = installed;
@@ -230,32 +229,28 @@ bool ensureCompanion(const Report &report) {
 void hostPreferences(const Settings &s) {
     hostNav = s.gestureNavigation ? 2 : s.reverseButtons ? 1 : 0;
     hostRotate = s.autoRotate;
-    hostLanguage = s.language;
 }
 std::optional<GuestPreferences> tick(const Report &report) {
     if (!ensureCompanion(report))
         return {};
     std::optional<GuestPreferences> changed;
     auto fields = split(adb(L"exec-out content read --uri content://app.velox.home.bridge/state", 5000));
-    if (fields.size() == 4) {
+    if (fields.size() == 3) {
         GuestPreferences p;
         p.revision = strtoull(fields[0].c_str(), nullptr, 10);
         p.navigation = atoi(fields[1].c_str());
         p.rotate = atoi(fields[2].c_str()) != 0;
-        p.language = atoi(fields[3].c_str()) == 1 ? 1 : 0;
         if (p.navigation >= 0 && p.navigation <= 2 && p.revision > seenRevision) {
             seenRevision = p.revision;
             WritePrivateProfileStringW(L"sync", L"revision", std::to_wstring(seenRevision).c_str(), ini().c_str());
             hostNav = p.navigation;
             hostRotate = p.rotate;
-            hostLanguage = p.language;
             changed = p;
         }
     }
     // Also serves as a heartbeat for the in-phone settings connection indicator.
     shell(L"content call --uri content://app.velox.home.bridge --method sync --arg " +
-              shellArg(std::to_wstring(hostNav) + L"," + (hostRotate ? L"1" : L"0") + L"," + std::to_wstring(seenRevision) + L"," +
-                       std::to_wstring(hostLanguage)),
+              shellArg(std::to_wstring(hostNav) + L"," + (hostRotate ? L"1" : L"0") + L"," + std::to_wstring(seenRevision)),
           5000);
     static ULONGLONG lastLibrary = 0;
     if (refreshWanted.exchange(false) || GetTickCount64() - lastLibrary > 30000) {
@@ -276,7 +271,7 @@ bool launch(const std::wstring &component, const Report &report) {
     if (ok)
         shell(L"content call --uri content://app.velox.home.bridge --method played --arg " + shellArg(component));
     if (!ok)
-        report(i18n::text(L"Couldn't open this app. Refresh the library and try again."), true);
+        report(L"Couldn't open this app. Refresh the library and try again.", true);
     requestLibrary();
     return ok;
 }

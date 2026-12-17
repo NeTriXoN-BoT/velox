@@ -60,16 +60,7 @@ def main(arguments=None):
         exit_code = application.exec()
     except (OSError, VeloxError) as error:
         print("Velox: " + str(error), file=sys.stderr)
-        from PySide6.QtCore import QLocale
-        from .i18n import Translator
-
-        language = "de" if QLocale.system().name().startswith("de") else "en"
-        try:
-            if hub:
-                language = hub.paths.settings().language
-            text = (window.tr if window else Translator(language))(str(error))
-        except (OSError, VeloxError):
-            text = str(error)
+        text = str(error)
         message = QMessageBox(
             QMessageBox.Icon.Critical, "Velox", text, QMessageBox.StandardButton.Close
         )

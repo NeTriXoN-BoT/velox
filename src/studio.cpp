@@ -48,8 +48,7 @@ struct Window {
         gp::Font font(L"Segoe UI", 14, gp::FontStyleRegular, gp::UnitPixel);
         gp::StringFormat format;
         gp::RectF measured;
-        auto display = i18n::tr(message);
-        graphics.MeasureString(display.c_str(), -1, &font, gp::RectF(0, 0, 624, 1000), &format, &measured);
+        graphics.MeasureString(message.c_str(), -1, &font, gp::RectF(0, 0, 624, 1000), &format, &measured);
         bodyHeight = std::clamp(int(measured.Height + 20), 113, 360);
     }
     void layout(const RECT *suggested = nullptr) {
@@ -82,15 +81,14 @@ struct Window {
         InvalidateRect(hwnd, nullptr, FALSE);
     }
     void text(gp::Graphics &g, const std::wstring &s, float x, float y, float w, float h, float size = 13, gp::ARGB color = C_TEXT,
-              bool bold = false, bool centered = false, bool raw = false) {
+              bool bold = false, bool centered = false) {
         gp::Font font(L"Segoe UI", size, bold ? gp::FontStyleBold : gp::FontStyleRegular, gp::UnitPixel);
         gp::SolidBrush brush{gp::Color(color)};
         gp::StringFormat format;
         format.SetLineAlignment(gp::StringAlignmentCenter);
         format.SetAlignment(centered ? gp::StringAlignmentCenter : gp::StringAlignmentNear);
         format.SetTrimming(gp::StringTrimmingEllipsisCharacter);
-        auto translated = raw ? s : i18n::tr(s);
-        g.DrawString(translated.c_str(), -1, &font, gp::RectF(x, y, w, h), &format, &brush);
+        g.DrawString(s.c_str(), -1, &font, gp::RectF(x, y, w, h), &format, &brush);
     }
     void card(gp::Graphics &g, float x, float y, float w, float h) {
         gp::SolidBrush b{gp::Color(C_CARD)};
@@ -128,7 +126,7 @@ struct Window {
         while (!name.empty() && iswspace(name.back()))
             name.pop_back();
         if (name.empty() || name.find_first_of(L"\r\n\t[]=\x7f") != std::wstring::npos) {
-            error = i18n::text(L"Use 1–40 characters without line breaks or INI symbols.");
+            error = L"Use 1–40 characters without line breaks or INI symbols.";
             InvalidateRect(hwnd, nullptr, FALSE);
             return;
         }
@@ -152,99 +150,99 @@ struct Window {
         g.SetTextRenderingHint(gp::TextRenderingHintClearTypeGridFit);
         art::logo(g, 30, 24, 42);
         text(g,
-             type == 0   ? i18n::text(L"GAME PRESETS")
-             : type == 1 ? i18n::text(L"CONTROLLER STUDIO")
-             : type == 3 ? i18n::text(L"VELOX · NAME")
-                         : i18n::text(L"VELOX · CONFIRM"),
+             type == 0   ? L"GAME PRESETS"
+             : type == 1 ? L"CONTROLLER STUDIO"
+             : type == 3 ? L"VELOX · NAME"
+                         : L"VELOX · CONFIRM",
              86, 25, 600, 25, 18, C_TEXT, true);
-        text(g, type >= 2 ? title : app.label, 86, 51, 600, 23, 13, C_DIM, false, false, type < 2);
+        text(g, type >= 2 ? title : app.label, 86, 51, 600, 23, 13, C_DIM, false, false);
         if (type == 3) {
             text(g, message, 32, 95, 656, 85, 14, C_TEXT);
             card(g, 28, 194, 664, 52);
             if (!error.empty())
                 text(g, error, 32, 252, 656, 43, 12, C_WARN);
-            button(g, i18n::text(L"Cancel"), gp::RectF(385, 308, 140, 38), [this] { close(false); });
+            button(g, L"Cancel", gp::RectF(385, 308, 140, 38), [this] { close(false); });
             button(g, accept, gp::RectF(537, 308, 155, 38), [this] { acceptInput(); }, true);
             return;
         }
         if (type == 2) {
             card(g, 28, 100, 664, float(bodyHeight + 22));
             text(g, message, 48, 110, 624, float(bodyHeight), 14, C_TEXT);
-            button(g, i18n::text(L"Cancel"), gp::RectF(385, float(height() - 62), 140, 38), [this] { close(false); });
+            button(g, L"Cancel", gp::RectF(385, float(height() - 62), 140, 38), [this] { close(false); });
             button(g, accept, gp::RectF(537, float(height() - 62), 155, 38), [this] { close(true); }, true);
             return;
         }
         if (type == 0) {
             card(g, 28, 96, 664, 55);
-            text(g, i18n::text(L"A setup made for this game"), 46, 103, 400, 22, 14, C_TEXT, true);
-            text(g, i18n::text(L"Global settings stay intact. Hardware changes request a restart."), 46, 125, 505, 17, 11, C_DIM);
+            text(g, L"A setup made for this game", 46, 103, 400, 22, 14, C_TEXT, true);
+            text(g, L"Global settings stay intact. Hardware changes request a restart.", 46, 125, 505, 17, 11, C_DIM);
             button(
-                g, preset.enabled ? i18n::text(L"On") : i18n::text(L"Off"), gp::RectF(606, 107, 66, 32),
+                g, preset.enabled ? L"On" : L"Off", gp::RectF(606, 107, 66, 32),
                 [this] { preset.enabled = !preset.enabled; }, preset.enabled);
-            std::vector<std::wstring> displays = {i18n::text(L"Global"), L"HD+", L"FHD", L"FHD+", L"QHD+", L"Fold", i18n::text(L"Tablet")};
-            choices(g, 167, i18n::text(L"DISPLAY"), displays, preset.display + 1, [this](int i) {
+            std::vector<std::wstring> displays = {L"Global", L"HD+", L"FHD", L"FHD+", L"QHD+", L"Fold", L"Tablet"};
+            choices(g, 167, L"DISPLAY", displays, preset.display + 1, [this](int i) {
                 preset.display = i - 1;
                 preset.enabled = true;
             });
-            std::vector<std::wstring> rates = {i18n::text(L"Global")};
+            std::vector<std::wstring> rates = {L"Global"};
             for (int r : refreshRates())
                 rates.push_back(std::to_wstring(r));
             int rate = 0;
             for (size_t i = 0; i < refreshRates().size(); i++)
                 if (preset.rate == refreshRates()[i])
                     rate = int(i) + 1;
-            choices(g, 237, i18n::text(L"FRAME RATE (FPS)"), rates, rate, [this](int i) {
+            choices(g, 237, L"FRAME RATE (FPS)", rates, rate, [this](int i) {
                 preset.rate = i ? refreshRates()[i - 1] : 0;
                 preset.enabled = true;
             });
-            std::vector<std::wstring> cpus = {i18n::text(L"Global")};
+            std::vector<std::wstring> cpus = {L"Global"};
             int cpu = 0;
             for (size_t i = 0; i < coreChoices().size(); i++) {
-                cpus.push_back(coreChoices()[i] ? std::to_wstring(coreChoices()[i]) : i18n::text(L"Auto"));
+                cpus.push_back(coreChoices()[i] ? std::to_wstring(coreChoices()[i]) : L"Auto");
                 if (preset.cores == coreChoices()[i])
                     cpu = int(i) + 1;
             }
             choices(
-                g, 307, i18n::text(L"VIRTUAL CPU CORES"), cpus, cpu,
+                g, 307, L"VIRTUAL CPU CORES", cpus, cpu,
                 [this](int i) {
                     preset.cores = i ? coreChoices()[i - 1] : -1;
                     preset.enabled = true;
                 },
                 [](int i) { return i == 0 || coreAllowed(coreChoices()[i - 1]); });
-            std::vector<std::wstring> memory = {i18n::text(L"Global")};
+            std::vector<std::wstring> memory = {L"Global"};
             int ram = 0;
             for (size_t i = 0; i < memoryChoices().size(); i++) {
-                memory.push_back(memoryChoices()[i] ? memoryLabel(memoryChoices()[i]) : i18n::text(L"Auto"));
+                memory.push_back(memoryChoices()[i] ? memoryLabel(memoryChoices()[i]) : L"Auto");
                 if (preset.memory == memoryChoices()[i])
                     ram = int(i) + 1;
             }
             choices(
-                g, 377, i18n::text(L"MEMORY (GB) · WINDOWS HEADROOM IS RESERVED"), memory, ram,
+                g, 377, L"MEMORY (GB) · WINDOWS HEADROOM IS RESERVED", memory, ram,
                 [this](int i) {
                     preset.memory = i ? memoryChoices()[i - 1] : -1;
                     preset.enabled = true;
                 },
                 [](int i) { return i == 0 || memoryAllowed(memoryChoices()[i - 1]); });
             choices(
-                g, 447, i18n::text(L"GRAPHICS"), {i18n::text(L"Global"), i18n::text(L"Auto"), L"Hardware", i18n::text(L"Software")},
+                g, 447, L"GRAPHICS", {L"Global", L"Auto", L"Hardware", L"Software"},
                 (preset.gpu == GPU_HOST && host().softwareGpu) ? 3 : preset.gpu + 1,
                 [this](int i) {
                     preset.gpu = i - 1;
                     preset.enabled = true;
                 },
                 [](int i) { return i != 2 || !host().softwareGpu; });
-            choices(g, 517, i18n::text(L"OPEN THIS GAME"), {i18n::text(L"Keep window state"), L"Windowed", i18n::text(L"Fullscreen")},
+            choices(g, 517, L"OPEN THIS GAME", {L"Keep window state", L"Windowed", L"Fullscreen"},
                     preset.fullscreen + 1, [this](int i) {
                         preset.fullscreen = i - 1;
                         preset.enabled = true;
                     });
-            button(g, i18n::text(L"Use global settings"), gp::RectF(30, 604, 180, 38), [this] { preset = {}; });
-            button(g, i18n::text(L"Cancel"), gp::RectF(414, 604, 115, 38), [this] { close(); });
+            button(g, L"Use global settings", gp::RectF(30, 604, 180, 38), [this] { preset = {}; });
+            button(g, L"Cancel", gp::RectF(414, 604, 115, 38), [this] { close(); });
             button(
-                g, i18n::text(L"Save preset"), gp::RectF(541, 604, 150, 38),
+                g, L"Save preset", gp::RectF(541, 604, 150, 38),
                 [this] {
                     if (!presets::save(app.package, preset)) {
-                        error = i18n::text(L"Couldn't save. Check folder access and free space.");
+                        error = L"Couldn't save. Check folder access and free space.";
                         return;
                     }
                     if (owner)
@@ -256,10 +254,10 @@ struct Window {
             auto snapshot = reader ? reader->state() : controllers::snapshot();
             auto frame = controllers::filtered(snapshot.frame, pad.deadzone, pad.sensitivity, pad.invertY);
             card(g, 28, 95, 664, 126);
-            text(g, frame.connected ? i18n::text(L"Controller connected") : i18n::text(L"Ready when you are"), 46, 106, 350, 25, 17, C_TEXT,
+            text(g, frame.connected ? L"Controller connected" : L"Ready when you are", 46, 106, 350, 25, 17, C_TEXT,
                  true);
-            text(g, i18n::text(L"USB or Bluetooth · Xbox-compatible and PlayStation layouts"), 46, 133, 610, 21, 12, C_DIM);
-            std::wstring device = i18n::text(L"Automatic · first connected controller");
+            text(g, L"USB or Bluetooth · Xbox-compatible and PlayStation layouts", 46, 133, 610, 21, 12, C_DIM);
+            std::wstring device = L"Automatic · first connected controller";
             bool deviceFound = pad.padDevice.empty();
             for (auto &d : snapshot.devices)
                 if (d.id == pad.padDevice) {
@@ -267,10 +265,10 @@ struct Window {
                     deviceFound = true;
                 }
             if (!deviceFound)
-                device = i18n::text(L"Saved controller · not connected");
+                device = L"Saved controller · not connected";
             button(g, device, gp::RectF(46, 172, 628, 34), [this] {
                 HMENU menu = CreatePopupMenu();
-                AppendMenuW(menu, MF_STRING, 1, i18n::text(L"Automatic · first connected"));
+                AppendMenuW(menu, MF_STRING, 1, L"Automatic · first connected");
                 auto devices = reader ? reader->state().devices : controllers::snapshot().devices;
                 for (size_t i = 0; i < devices.size(); i++)
                     AppendMenuW(menu, MF_STRING, UINT_PTR(2 + i), devices[i].name.c_str());
@@ -283,24 +281,24 @@ struct Window {
                 else if (id >= 2 && size_t(id - 2) < devices.size())
                     pad.padDevice = devices[id - 2].id;
             });
-            choices(g, 235, i18n::text(L"INPUT MODE · ONLY SENT TO THE FOCUSED PHONE"),
-                    {i18n::text(L"Off"), i18n::text(L"Native Android gamepad"), i18n::text(L"Touch mapping")}, pad.padMode,
+            choices(g, 235, L"INPUT MODE · ONLY SENT TO THE FOCUSED PHONE",
+                    {L"Off", L"Native Android gamepad", L"Touch mapping"}, pad.padMode,
                     [this](int i) { pad.padMode = i; });
-            choices(g, 305, i18n::text(L"BUTTON LAYOUT"), {L"Automatic", L"Xbox-style", L"PlayStation", L"Generic"}, pad.padLayout,
+            choices(g, 305, L"BUTTON LAYOUT", {L"Automatic", L"Xbox-style", L"PlayStation", L"Generic"}, pad.padLayout,
                     [this](int i) { pad.padLayout = i; });
             int dz = std::abs(pad.deadzone - .1f) < .01f    ? 0
                      : std::abs(pad.deadzone - .18f) < .01f ? 1
                      : std::abs(pad.deadzone - .24f) < .01f ? 2
                                                             : 3;
-            choices(g, 375, i18n::text(L"STICK DEAD ZONE"), {L"10%", L"18%", L"24%", L"32%"}, dz, [this](int i) {
+            choices(g, 375, L"STICK DEAD ZONE", {L"10%", L"18%", L"24%", L"32%"}, dz, [this](int i) {
                 const float values[] = {.1f, .18f, .24f, .32f};
                 pad.deadzone = values[i];
             });
             int sensitivity = std::clamp(int(std::lround(pad.sensitivity * 2)) - 1, 0, 3);
-            choices(g, 445, i18n::text(L"STICK SENSITIVITY"), {L"50%", L"100%", L"150%", L"200%"}, sensitivity,
+            choices(g, 445, L"STICK SENSITIVITY", {L"50%", L"100%", L"150%", L"200%"}, sensitivity,
                     [this](int i) { pad.sensitivity = (i + 1) * .5f; });
-            text(g, i18n::text(L"LEFT STICK"), 48, 519, 135, 18, 10, C_DIM, true);
-            text(g, i18n::text(L"RIGHT STICK"), 231, 519, 140, 18, 10, C_DIM, true);
+            text(g, L"LEFT STICK", 48, 519, 135, 18, 10, C_DIM, true);
+            text(g, L"RIGHT STICK", 231, 519, 140, 18, 10, C_DIM, true);
             for (int i = 0; i < 2; i++) {
                 float x = 115.f + i * 185;
                 gp::Pen edge{gp::Color(0xff565579), 2};
@@ -317,16 +315,16 @@ struct Window {
                     if (pressed.size() > 30)
                         break;
                 }
-            text(g, pressed.empty() ? i18n::text(L"No buttons pressed") : pressed, 402, 526, 250, 22, 12, C_DIM);
+            text(g, pressed.empty() ? L"No buttons pressed" : pressed, 402, 526, 250, 22, 12, C_DIM);
             button(
-                g, pad.invertY ? i18n::text(L"Camera Y: inverted") : i18n::text(L"Camera Y: normal"), gp::RectF(402, 556, 270, 30),
+                g, pad.invertY ? L"Camera Y: inverted" : L"Camera Y: normal", gp::RectF(402, 556, 270, 30),
                 [this] { pad.invertY = !pad.invertY; }, pad.invertY);
-            button(g, i18n::text(L"Cancel"), gp::RectF(414, 600, 115, 36), [this] { close(); });
+            button(g, L"Cancel", gp::RectF(414, 600, 115, 36), [this] { close(); });
             button(
-                g, i18n::text(L"Save controller"), gp::RectF(541, 600, 150, 36),
+                g, L"Save controller", gp::RectF(541, 600, 150, 36),
                 [this] {
                     if (!playtools::controller(pad)) {
-                        error = i18n::text(L"The active game changed. Reopen its Controller Studio.");
+                        error = L"The active game changed. Reopen its Controller Studio.";
                         return;
                     }
                     if (owner)
@@ -524,9 +522,9 @@ void open(Window *c) {
         y = std::clamp<int>(parent.top + (parent.bottom - parent.top - height) / 2, work.top,
                             std::max<LONG>(work.top, work.bottom - height));
     HWND h = CreateWindowExW(WS_EX_DLGMODALFRAME, L"VeloxStudio",
-                             c->type == 0   ? i18n::text(L"Velox · Game Preset")
-                             : c->type == 1 ? i18n::text(L"Velox · Controller Studio")
-                                            : i18n::text(L"Velox · Review"),
+                             c->type == 0   ? L"Velox · Game Preset"
+                             : c->type == 1 ? L"Velox · Controller Studio"
+                                            : L"Velox · Review",
                              WS_CAPTION | WS_SYSMENU, x, y, width, height, c->owner, nullptr, GetModuleHandleW(nullptr), c);
     c->creating = false;
     if (h) {

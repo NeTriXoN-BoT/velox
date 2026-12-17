@@ -118,7 +118,7 @@ Info read(const std::wstring &key) {
     i.data = folder(key);
     i.current = key == selected;
     i.name = get(key.empty() ? baseDataFolder() + L"\\identity.ini" : meta(key), L"instance", L"name",
-                 key.empty() ? i18n::text(L"Main phone") : i18n::text(L"Velox phone"));
+                 key.empty() ? L"Main phone" : L"Velox phone");
     i.name.resize(std::min<size_t>(40, i.name.size()));
     i.port = key.empty() ? 5580 : int(integer(meta(key), L"instance", L"port"));
     need(i.port >= 5554 && i.port <= 5682 && i.port % 2 == 0 && (key.empty() || i.port != 5580),
@@ -601,7 +601,7 @@ bool rename(const std::wstring &key, const std::wstring &label, const Report &re
         auto info = read(key);
         write(key.empty() ? baseDataFolder() + L"\\identity.ini" : meta(key),
               L"[instance]\r\nname=" + name + L"\r\nport=" + std::to_wstring(info.port) + L"\r\n");
-        report(i18n::text(L"Phone name updated."), false);
+        report(L"Phone name updated.", false);
         return true;
     } catch (const std::exception &e) {
         report(widen(e.what()), true);
@@ -683,7 +683,7 @@ bool cleanup(const std::wstring &key, const Report &report) {
         for (const auto &path : candidates)
             if (fs::exists(path))
                 recyclePath(path);
-        report(i18n::text(L"Snapshots, cache and logs moved to the Recycle Bin. Apps and saves are kept."), false);
+        report(L"Snapshots, cache and logs moved to the Recycle Bin. Apps and saves are kept.", false);
         return true;
     } catch (const std::exception &e) {
         report(widen(e.what()), true);
@@ -718,7 +718,7 @@ bool clone(const std::wstring &key, const std::wstring &label, bool full, const 
                             L"\r\nquickboot=0\r\nautostart=0\r\nnumber=\r\nroot=0\r\n");
         for (auto k :
              {L"screen", L"hz", L"cpu", L"ram", L"gpu", L"snappy", L"boost", L"frame", L"bootscreen", L"bootstyle", L"cursor", L"brand",
-              L"language", L"gesturenavigation", L"reversebuttons", L"autorotate", L"touches", L"backgroundfps", L"backgroundmute"}) {
+              L"gesturenavigation", L"reversebuttons", L"autorotate", L"touches", L"backgroundfps", L"backgroundmute"}) {
             auto value = get(source, L"launcher", k);
             if (!value.empty())
                 put(settings, L"launcher", k, value);
@@ -759,7 +759,7 @@ bool clone(const std::wstring &key, const std::wstring &label, bool full, const 
             }
         need(chosen != 0, "No free Android emulator connection ports are available.");
         write(target + L"\\instance.ini", L"[instance]\r\nname=" + labelClean + L"\r\nport=" + std::to_wstring(chosen) + L"\r\n");
-        report(i18n::text(L"Phone copy ready. The source is unchanged."), false);
+        report(L"Phone copy ready. The source is unchanged.", false);
         return true;
     } catch (const std::exception &e) {
         report(widen(e.what()), true);
@@ -791,7 +791,7 @@ bool relocate(const std::wstring &key, const std::wstring &parent, const Report 
         write(info.data + L"\\storage.ini",
               L"[previous]\r\nhome=" + previousHome + L"\r\nrootimage=" + p.rootImage + L"\r\nnewhome=" + target + L"\r\n");
         switchHome(info, target, exists(target + L"\\root\\ramdisk-root.img") ? target + L"\\root\\ramdisk-root.img" : L"");
-        report(i18n::text(L"Storage moved and verified. The original stays available through Undo move."), false);
+        report(L"Storage moved and verified. The original stays available through Undo move.", false);
         return true;
     } catch (const std::exception &e) {
         report(widen(e.what()), true);
@@ -814,7 +814,7 @@ bool undoRelocation(const std::wstring &key, const Report &report) {
         auto expected = get(file, L"previous", L"newhome");
         need(!expected.empty() && inside(active.avdDir, expected), "Phone storage has changed since the move. Undo was not applied.");
         switchHome(info, home, rootImage);
-        report(i18n::text(L"Previous storage selected. Both copies remain on disk."), false);
+        report(L"Previous storage selected. Both copies remain on disk.", false);
         return true;
     } catch (const std::exception &e) {
         report(widen(e.what()), true);
@@ -867,9 +867,7 @@ bool create(const std::wstring &sdk, const Report &report) {
         write(stage + L"\\instance.ini", L"[instance]\r\nname=" + label + L"\r\nport=" + std::to_wstring(chosen) + L"\r\n");
         write(stage + L"\\data\\settings.ini", L"[launcher]\r\nconfigured=1\r\nhome=" + final + L"\\Android\r\nsdk=" + sdk +
                                                    L"\r\ncpu=2\r\nram=2\r\nhz=60\r\nscreen=fhdplus\r\nroot=0\r\nquickboot=0\r\nframe="
-                                                   L"1\r\ngesturenavigation=0\r\nautorotate=1\r\nlanguage=" +
-                                                   std::to_wstring(GetPrivateProfileIntW(L"launcher", L"language", 0, iniPath().c_str())) +
-                                                   L"\r\n");
+                                                   L"1\r\ngesturenavigation=0\r\nautorotate=1\r\n");
         need(MoveFileExW(stage.c_str(), final.c_str(), MOVEFILE_WRITE_THROUGH) != FALSE, "Couldn't publish the new phone.");
         report(label + L" created. Android is shared; its apps and data are separate.", false);
         return true;
@@ -907,7 +905,7 @@ bool recycle(const std::wstring &key, const Report &report) {
                  "This phone contains a link or cloud placeholder. Its files were not removed.");
         }
         recyclePath(target);
-        report(info.name + i18n::text(L" moved to the Recycle Bin. Restore its folder there to undo removal."), false);
+        report(info.name + L" moved to the Recycle Bin. Restore its folder there to undo removal.", false);
         return true;
     } catch (const std::exception &e) {
         report(widen(e.what()), true);

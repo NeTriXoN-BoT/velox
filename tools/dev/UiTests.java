@@ -47,13 +47,10 @@ public class UiTests extends Instrumentation {
         String systemLocale=home.getResources().getConfiguration().getLocales().toLanguageTags();
         final Activity settings=startActivitySync(new Intent().setClassName("app.velox.home","app.velox.home.SettingsActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         waitForIdleSync();
-        runOnMainSync(()->{if(!clickText(settings.getWindow().getDecorView(),"English"))throw new AssertionError("English action missing");});Thread.sleep(200);waitForIdleSync();
-        runOnMainSync(()->{if(!hasText(settings.getWindow().getDecorView(),"Velox Settings")||!hasText(settings.getWindow().getDecorView(),"Automatically follow game orientation"))throw new AssertionError("English settings translation");if(!clickText(settings.getWindow().getDecorView(),"Deutsch"))throw new AssertionError("German action missing");});Thread.sleep(200);waitForIdleSync();
-        runOnMainSync(()->{if(!hasText(settings.getWindow().getDecorView(),"Velox-Einstellungen")||!hasText(settings.getWindow().getDecorView(),"Der Spielausrichtung automatisch folgen"))throw new AssertionError("German settings translation");});
+        runOnMainSync(()->{if(!hasText(settings.getWindow().getDecorView(),"Velox Settings")||!hasText(settings.getWindow().getDecorView(),"Automatically follow game orientation"))throw new AssertionError("Settings text missing");});
         if(!systemLocale.equals(home.getResources().getConfiguration().getLocales().toLanguageTags()))throw new AssertionError("Velox changed Android system locale");
         runOnMainSync(()->settings.finish());Thread.sleep(250);waitForIdleSync();
-        runOnMainSync(()->{if(!hasText(home.getWindow().getDecorView(),"Einstellungen"))throw new AssertionError("Home did not refresh its language");});
 
-        Bundle result=new Bundle();result.putString("result","PASS: cached search, live favorites, unclipped portrait/landscape Home, English/German Settings and live Home language without changing Android locale/rotation");finish(Activity.RESULT_OK,result);
+        Bundle result=new Bundle();result.putString("result","PASS: cached search, live favorites, unclipped portrait/landscape Home, Settings text without changing Android locale/rotation");finish(Activity.RESULT_OK,result);
     }catch(Throwable error){Bundle result=new Bundle();result.putString("error",error.toString());finish(Activity.RESULT_CANCELED,result);}}
 }

@@ -47,9 +47,9 @@ constexpr int ID_NUMBER = 100, ID_SEARCH = 101;
 constexpr float WIN_W = 900, WIN_H = 640, SIDE_W = 232;
 
 enum Page { HOME, LIBRARY, INSTANCES, CONTROLS, DISPLAY, PERFORMANCE, LOOK, PHONE, RECOVERY, SYSTEM, UPDATES, PAGE_COUNT };
-const wchar_t *PAGE_NAMES[] = {i18n::text(L"Overview"), i18n::text(L"Library"),     i18n::text(L"Instances"), i18n::text(L"Controls"),
-                               i18n::text(L"Display"),  i18n::text(L"Performance"), i18n::text(L"Look"),      i18n::text(L"Phone"),
-                               i18n::text(L"Recovery"), i18n::text(L"System"),      i18n::text(L"Updates")};
+const wchar_t *PAGE_NAMES[] = {L"Overview", L"Library",     L"Instances", L"Controls",
+                               L"Display",  L"Performance", L"Look",      L"Phone",
+                               L"Recovery", L"System",      L"Updates"};
 const wchar_t *PAGE_ICONS[] = {L"\xE80F", L"\xE8F1", L"\xE8A5", L"\xE765", L"\xE7F4", L"\xEC4A",
                                L"\xE790", L"\xE8EA", L"\xE8F1", L"\xE9D9", L"\xE895"};
 
@@ -229,7 +229,7 @@ LRESULT CALLBACK fieldProc(HWND h, UINT message, WPARAM wp, LPARAM lp, UINT_PTR,
             SetTextColor(buffer, RGB(0x9A, 0xA0, 0xAE));
             SetBkMode(buffer, TRANSPARENT);
             auto cue =
-                i18n::tr(GetDlgCtrlID(h) == ID_SEARCH ? L"Search games and apps" : L"Emulator default · e.g. +4915112345678 for Germany");
+                std::wstring(GetDlgCtrlID(h) == ID_SEARCH ? L"Search games and apps" : L"Emulator default · e.g. +4915112345678 for Germany");
             DrawTextW(buffer, cue.c_str(), -1, &rect, DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
             SelectObject(buffer, font);
         }
@@ -251,17 +251,6 @@ void placeField(HWND field, int x, int y, int width, int height) {
     if (now.left != x || now.top != y || now.right - now.left != width || now.bottom - now.top != height)
         SetWindowPos(field, nullptr, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
 }
-void changeLanguage(int language) {
-    if (g.set.language == language)
-        return;
-    g.set.language = language;
-    i18n::language(language);
-    save();
-    invalidate(g.numberEdit, nullptr, TRUE);
-    invalidate(g.searchEdit, nullptr, TRUE);
-    refresh();
-}
-void languagePicker(gp::Graphics &gr);
 
 // ------------------------------------------------------------------------------------------
 // Drawing helpers
@@ -273,16 +262,14 @@ gp::SolidBrush &solid(gp::ARGB c) {
 }
 
 void text(gp::Graphics &gr, const std::wstring &s, const gp::RectF &r, const gp::Font &f, gp::ARGB c,
-          gp::StringAlignment align = gp::StringAlignmentNear, gp::StringAlignment valign = gp::StringAlignmentCenter, bool wrap = false,
-          bool raw = false) {
-    auto display = raw ? s : i18n::tr(s);
+          gp::StringAlignment align = gp::StringAlignmentNear, gp::StringAlignment valign = gp::StringAlignmentCenter, bool wrap = false) {
     gp::StringFormat fmt;
     fmt.SetAlignment(align);
     fmt.SetLineAlignment(valign);
     if (!wrap)
         fmt.SetFormatFlags(gp::StringFormatFlagsNoWrap);
     fmt.SetTrimming(gp::StringTrimmingEllipsisCharacter);
-    gr.DrawString(display.c_str(), -1, &f, r, &fmt, &solid(c));
+    gr.DrawString(s.c_str(), -1, &f, r, &fmt, &solid(c));
 }
 
 void roundFill(gp::Graphics &gr, const gp::RectF &r, float rad, gp::ARGB c) {
@@ -319,11 +306,10 @@ void button(gp::Graphics &gr, const gp::RectF &r, const std::wstring &label, Btn
     }
     gp::ARGB fg = !enabled ? C_FAINT : style == Btn::Ghost ? (hov ? C_TEXT : C_DIM) : C_TEXT;
     const gp::Font &baseFont = style == Btn::Primary ? *g.fBold : *g.fText;
-    auto localized = i18n::tr(label);
     std::unique_ptr<gp::Font> adjusted;
     {
         gp::RectF measured;
-        gr.MeasureString(localized.c_str(), -1, &baseFont, gp::PointF(), &measured);
+        gr.MeasureString(label.c_str(), -1, &baseFont, gp::PointF(), &measured);
         float available = std::max(1.f, r.Width - dp(icon ? 36 : 16));
         if (measured.Width > available) {
             gp::FontFamily family;
@@ -335,8 +321,7 @@ void button(gp::Graphics &gr, const gp::RectF &r, const std::wstring &label, Btn
     const gp::Font &f = adjusted ? *adjusted : baseFont;
     if (icon) {
         gp::RectF m;
-        auto caption = i18n::tr(label);
-        gr.MeasureString(caption.c_str(), -1, &f, gp::PointF(0, 0), &m);
+        gr.MeasureString(label.c_str(), -1, &f, gp::PointF(0, 0), &m);
         float total = std::min(r.Width - dp(12), dp(24) + m.Width), x = r.X + (r.Width - total) / 2;
         text(gr, icon, gp::RectF(x, r.Y, dp(16), r.Height), *g.fIcon, fg, gp::StringAlignmentCenter);
         text(gr, label, gp::RectF(x + dp(24), r.Y, std::max(1.f, r.GetRight() - dp(6) - x - dp(24)), r.Height), f, fg);
@@ -368,14 +353,6 @@ void segments(gp::Graphics &gr, const gp::RectF &r, const std::vector<std::wstri
             text(gr, labels[i], c, sel ? *g.fBold : *g.fText, fg, gp::StringAlignmentCenter);
         }
     }
-}
-
-void languagePicker(gp::Graphics &gr) {
-    float x = dp(WIN_W - 32 - 216);
-    text(gr, i18n::text(L"Language / Sprache"), gp::RectF(x, dp(8), dp(216), dp(17)), *g.fTiny, C_DIM, gp::StringAlignmentCenter);
-    segments(
-        gr, gp::RectF(x, dp(29), dp(216), dp(31)), {i18n::text(L"English"), i18n::text(L"Deutsch")}, g.set.language,
-        [](int) { return true; }, [](int n) { changeLanguage(n); });
 }
 
 void toggle(gp::Graphics &gr, const gp::RectF &r, const std::wstring &title, const std::wstring &sub, bool on, bool enabled,
@@ -422,7 +399,7 @@ void startPhone() {
     if (g.backgroundClosing || g.closeAfterStartup)
         return;
     if (!installed()) {
-        auto message = i18n::text(L"Open this phone's controls to finish Android setup or select its SDK.");
+        auto message = L"Open this phone's controls to finish Android setup or select its SDK.";
         instances::failure(message);
         say(message, true);
         return;
@@ -431,13 +408,13 @@ void startPhone() {
         return;
     if (vault::blocked()) {
         g.page = RECOVERY;
-        say(i18n::text(L"Complete or undo the interrupted recovery before starting the phone."), true);
-        instances::failure(i18n::text(L"Complete or undo the interrupted recovery before starting this phone."));
+        say(L"Complete or undo the interrupted recovery before starting the phone.", true);
+        instances::failure(L"Complete or undo the interrupted recovery before starting this phone.");
         return;
     }
     if (!host().hypervisor) {
-        say(i18n::text(L"Windows Hypervisor Platform is off. Turn it on in the Phone page, then restart the PC."), true);
-        instances::failure(i18n::text(L"Turn on Windows Hypervisor Platform from the Phone page, then restart Windows."));
+        say(L"Windows Hypervisor Platform is off. Turn it on in the Phone page, then restart the PC.", true);
+        instances::failure(L"Turn on Windows Hypervisor Platform from the Phone page, then restart Windows.");
         return;
     }
     Settings s = g.pendingSettings.value_or(sessionSettings());
@@ -445,8 +422,8 @@ void startPhone() {
         // Don't get stuck: start normally and say why.
         s.root = false;
         say(rootOutdated()
-                ? i18n::text(L"Android was updated, so the phone starts without root. Use Set up root on the Phone page again.")
-                : i18n::text(L"The root image wasn't found, so the phone starts without root. Set up root again on the Phone page."),
+                ? L"Android was updated, so the phone starts without root. Use Set up root on the Phone page again."
+                : L"The root image wasn't found, so the phone starts without root. Set up root again on the Phone page.",
             true);
     }
     g.pendingSettings.reset();
@@ -457,7 +434,7 @@ void startPhone() {
     boot.done = false;
     boot.resume = false;
     boot.progress = 0;
-    boot.set(.02f, i18n::text(L"Starting the emulator"));
+    boot.set(.02f, L"Starting the emulator");
     boot.active = true;
     if (s.bootScreen) {
         std::wstring sub =
@@ -502,7 +479,7 @@ void restartToApply() {
 
 void tool(std::function<void()> fn) {
     if (g.busy.exchange(true)) {
-        say(i18n::text(L"One moment, the last action is still running."));
+        say(L"One moment, the last action is still running.");
         return;
     }
     std::thread([fn] {
@@ -525,10 +502,10 @@ void launchGame(const std::wstring &component, bool editControls = false) {
         std::wstring error;
         if (!instances::budget(wanted, error))
             return say(error, true);
-        studio::confirm(g.hwnd, i18n::text(L"Apply this game's preset?"),
+        studio::confirm(g.hwnd, L"Apply this game's preset?",
                         presets::summary(g.set, package) +
-                            i18n::text(L". Restarting closes the apps currently on the phone. Your global settings stay intact."),
-                        i18n::text(L"Restart and play"), [component, package, wanted, editControls](bool accepted) {
+                            L". Restarting closes the apps currently on the phone. Your global settings stay intact.",
+                        L"Restart and play", [component, package, wanted, editControls](bool accepted) {
                             if (!accepted)
                                 return;
                             std::wstring error;
@@ -576,7 +553,7 @@ void launchGame(const std::wstring &component, bool editControls = false) {
 
 void installOrSend(std::vector<std::wstring> files) {
     if (!running())
-        return say(i18n::text(L"Start the phone first, then drop the files again."), true);
+        return say(L"Start the phone first, then drop the files again.", true);
     tool([files] {
         for (auto &f : files) {
             if (appPackageFile(f))
@@ -640,7 +617,7 @@ void checkForUpdates(bool userAsked) {
         return;
     if (!update::configured()) {
         if (userAsked)
-            say(i18n::text(L"Updates aren't set up for this copy yet."), true);
+            say(L"Updates aren't set up for this copy yet.", true);
         return;
     }
     if (g.updateState == 1 || g.updateState == 4)
@@ -662,14 +639,14 @@ void checkForUpdates(bool userAsked) {
             g.updateError = err;
             g.updateState = 6;
             if (userAsked)
-                say(i18n::text(L"Couldn't check for updates: ") + err, true);
+                say(L"Couldn't check for updates: " + err, true);
             refresh();
             return;
         }
         if (!update::isNewer(info.version, GP_VERSION_WSTRING)) {
             g.updateState = 2;
             if (userAsked)
-                say(i18n::text(L"Velox is up to date."));
+                say(L"Velox is up to date.");
             refresh();
             return;
         }
@@ -691,10 +668,10 @@ void checkForUpdates(bool userAsked) {
         g.updateState = ok ? 5 : 6;
         if (!ok) {
             g.updateError = err;
-            say(i18n::text(L"The update couldn't be downloaded: ") + err, true);
+            say(L"The update couldn't be downloaded: " + err, true);
         } else {
-            say(i18n::text(L"Version ") + info.version +
-                i18n::text(L" is ready. It's installed the next time Velox opens, or restart it now."));
+            say(L"Version " + info.version +
+                L" is ready. It's installed the next time Velox opens, or restart it now.");
         }
         refresh();
     }).detach();
@@ -703,16 +680,16 @@ void checkForUpdates(bool userAsked) {
 void restartForUpdate() {
     if (!instances::id().empty() || instances::otherLaunchers())
         return say(
-            i18n::text(L"Close the other phones' controls, then update from the main Velox window. Their Android phones can stay running."),
+            L"Close the other phones' controls, then update from the main Velox window. Their Android phones can stay running.",
             true);
     if (phone::state == State::Starting || phone::state == State::Stopping)
-        return say(i18n::text(L"Wait until the phone has finished starting or stopping."), true);
+        return say(L"Wait until the phone has finished starting or stopping.", true);
     overlay::restoreCursor();
     if (update::applyPending()) {
         DestroyWindow(g.hwnd);
         ExitProcess(0);
     }
-    say(i18n::text(L"The update couldn't be installed. It will be tried again next time."), true);
+    say(L"The update couldn't be installed. It will be tried again next time.", true);
 }
 
 // ---- changelog drawing
@@ -729,11 +706,6 @@ std::wstring niceDate(const std::wstring &iso) {
     int m = _wtoi(iso.substr(5, 2).c_str()), d = _wtoi(iso.substr(8, 2).c_str());
     if (m < 1 || m > 12)
         return iso;
-    if (i18n::language() == 1) {
-        static const wchar_t *germanMonths[] = {L"Jan.", L"Feb.", L"März",  L"Apr.", L"Mai",  L"Juni",
-                                                L"Juli", L"Aug.", L"Sept.", L"Okt.", L"Nov.", L"Dez."};
-        return std::to_wstring(d) + L". " + germanMonths[m - 1] + L" " + iso.substr(0, 4);
-    }
     return std::wstring(months[m - 1]) + L" " + std::to_wstring(d) + L", " + iso.substr(0, 4);
 }
 
@@ -747,7 +719,7 @@ float drawChanges(gp::Graphics &gr, const std::vector<App::ChangeVersion> &list,
     for (const auto &v : list) {
         if (limit > 0 && shown++ >= limit)
             break;
-        std::wstring head = heading ? std::wstring(heading) + v.version : i18n::text(L"Version ") + v.version;
+        std::wstring head = heading ? std::wstring(heading) + v.version : L"Version " + v.version;
         text(gr, head, gp::RectF(x, y, w * 0.6f, dp(24)), *g.fBig, C_TEXT);
         if (!v.date.empty())
             text(gr, niceDate(v.date), gp::RectF(x + w * 0.5f, y, w * 0.5f, dp(24)), *g.fSmall, C_FAINT, gp::StringAlignmentFar);
@@ -759,7 +731,7 @@ float drawChanges(gp::Graphics &gr, const std::vector<App::ChangeVersion> &list,
             if (!any)
                 continue;
             gp::RectF m;
-            const wchar_t *label = i18n::text(KIND_NAMES[kind]);
+            const wchar_t *label = (KIND_NAMES[kind]);
             gr.MeasureString(label, -1, g.fSmallBold.get(), gp::PointF(0, 0), &m);
             gp::RectF pill(x, y, m.Width + dp(16), dp(20));
             gp::Color kc(KIND_COLORS[kind]);
@@ -817,8 +789,8 @@ LRESULT CALLBACK changelogProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             // Header on top, with a soft edge where the list scrolls under it.
             gr.FillRectangle(&solid(C_BG), 0.f, 0.f, W, headH);
             art::logo(gr, pad, dp(26), dp(44));
-            text(gr, i18n::text(L"What's new in Velox"), gp::RectF(pad + dp(58), dp(22), W, dp(30)), *g.fTitle, C_TEXT);
-            text(gr, i18n::text(L"Every version, newest first."), gp::RectF(pad + dp(60), dp(52), W, dp(20)), *g.fSmall, C_DIM);
+            text(gr, L"What's new in Velox", gp::RectF(pad + dp(58), dp(22), W, dp(30)), *g.fTitle, C_TEXT);
+            text(gr, L"Every version, newest first.", gp::RectF(pad + dp(60), dp(52), W, dp(20)), *g.fSmall, C_DIM);
             gp::LinearGradientBrush fade(gp::PointF(0, headH - 1), gp::PointF(0, headH + dp(16)), gp::Color(C_BG),
                                          gp::Color(0, 0x0E, 0x10, 0x15));
             gr.FillRectangle(&fade, 0.f, headH, W, dp(16));
@@ -899,7 +871,7 @@ void showChangelog() {
     GetWindowRect(g.hwnd, &pr);
     int w = static_cast<int>(dp(640)), h = static_cast<int>(dp(720));
     g_clog.scroll = 0;
-    g_clog.hwnd = CreateWindowExW(0, L"VeloxChangelog", i18n::text(L"Velox changelog"),
+    g_clog.hwnd = CreateWindowExW(0, L"VeloxChangelog", L"Velox changelog",
                                   WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME, pr.left + (pr.right - pr.left - w) / 2,
                                   pr.top + (pr.bottom - pr.top - h) / 2, w, h, g.hwnd, nullptr, GetModuleHandleW(nullptr), nullptr);
     BOOL dark = TRUE;
@@ -1000,7 +972,7 @@ void pageHeader(gp::Graphics &gr, const std::wstring &title, const std::wstring 
 
 std::wstring settingsLine(const Settings &s) {
     return std::wstring(displays()[s.display].name) + L"  ·  " + std::to_wstring(s.rate) + L" Hz  ·  " + std::to_wstring(coresFor(s)) +
-           i18n::text(L" cores  ·  ") + memoryLabel(memoryFor(s)) + L" GB" + (s.root ? L"  ·  Root" : L"");
+           L" cores  ·  " + memoryLabel(memoryFor(s)) + L" GB" + (s.root ? L"  ·  Root" : L"");
 }
 
 void drawPreview(gp::Graphics &gr, const gp::RectF &r) {
@@ -1025,7 +997,7 @@ void drawPreview(gp::Graphics &gr, const gp::RectF &r) {
     if (!running()) {
         roundFill(gr, scr, 0, 0x99000000);
         art::logo(gr, scr.X + scr.Width / 2 - dp(28), scr.Y + scr.Height / 2 - dp(44), dp(56));
-        text(gr, phone::state == State::Starting ? i18n::text(L"Starting…") : i18n::text(L"Off"),
+        text(gr, phone::state == State::Starting ? L"Starting…" : L"Off",
              gp::RectF(scr.X, scr.Y + scr.Height / 2 + dp(20), scr.Width, dp(20)), *g.fBold, C_TEXT, gp::StringAlignmentCenter);
     }
     gr.ResetClip();
@@ -1034,10 +1006,10 @@ void drawPreview(gp::Graphics &gr, const gp::RectF &r) {
 void drawHome(gp::Graphics &gr) {
     const float x = X0(), w = CW();
     State st = phone::state;
-    std::wstring head = st == State::Running    ? i18n::text(L"Your phone is running")
-                        : st == State::Starting ? i18n::text(L"Starting your phone…")
-                        : st == State::Stopping ? i18n::text(L"Closing your phone…")
-                                                : i18n::text(L"Ready to play");
+    std::wstring head = st == State::Running    ? L"Your phone is running"
+                        : st == State::Starting ? L"Starting your phone…"
+                        : st == State::Stopping ? L"Closing your phone…"
+                                                : L"Ready to play";
     pageHeader(gr, head, installed() ? settingsLine(running() ? phone::running : g.set) : L"");
     drawPreview(gr, gp::RectF(x, dp(96), dp(220), dp(452)));
 
@@ -1045,13 +1017,13 @@ void drawHome(gp::Graphics &gr) {
     card(gr, gp::RectF(rx, y, rw, dp(176)));
     const Display &d = displays()[g.set.display];
     std::pair<std::wstring, std::wstring> rows[] = {
-        {i18n::text(L"Display"), std::wstring(d.name) + L"  ·  " + d.detail},
-        {i18n::text(L"Refresh rate"), std::to_wstring(g.set.rate) + L" Hz"},
-        {i18n::text(L"Performance"), std::to_wstring(coresFor(g.set)) + i18n::text(L" cores  ·  ") + memoryLabel(memoryFor(g.set)) +
+        {L"Display", std::wstring(d.name) + L"  ·  " + d.detail},
+        {L"Refresh rate", std::to_wstring(g.set.rate) + L" Hz"},
+        {L"Performance", std::to_wstring(coresFor(g.set)) + L" cores  ·  " + memoryLabel(memoryFor(g.set)) +
                                          L" GB  ·  " +
-                                         (g.set.gpu == GPU_SOFTWARE ? i18n::text(L"Software graphics") : i18n::text(L"GPU graphics"))},
-        {i18n::text(L"Mode"), g.set.root ? L"Root (Magisk)" : i18n::text(L"Stock Android 15")},
-        {L"Start", g.set.quickBoot ? i18n::text(L"Instant start when possible") : i18n::text(L"Clean full boot")},
+                                         (g.set.gpu == GPU_SOFTWARE ? L"Software graphics" : L"GPU graphics")},
+        {L"Mode", g.set.root ? L"Root (Magisk)" : L"Stock Android 15"},
+        {L"Start", g.set.quickBoot ? L"Instant start when possible" : L"Clean full boot"},
     };
     for (int i = 0; i < 5; i++) {
         float ry = y + dp(14) + i * dp(30);
@@ -1070,10 +1042,10 @@ void drawHome(gp::Graphics &gr) {
         if (!hist.empty())
             last = hist.back();
     }
-    text(gr, i18n::text(L"SCREEN FPS"), gp::RectF(rx + dp(18), y + dp(12), dp(120), dp(16)), *g.fSmallBold, C_FAINT);
+    text(gr, L"SCREEN FPS", gp::RectF(rx + dp(18), y + dp(12), dp(120), dp(16)), *g.fSmallBold, C_FAINT);
     text(gr, running() && last >= 0 ? std::to_wstring(last) : L"–", gp::RectF(rx + dp(16), y + dp(28), dp(120), dp(43)), *g.fHuge,
          running() ? C_TEXT : C_FAINT);
-    text(gr, running() ? i18n::text(L"of ") + std::to_wstring(phone::running.rate) + L" Hz" : i18n::text(L"phone is off"),
+    text(gr, running() ? L"of " + std::to_wstring(phone::running.rate) + L" Hz" : L"phone is off",
          gp::RectF(rx + dp(18), y + dp(72), dp(120), dp(16)), *g.fSmall, C_DIM);
     gp::RectF spark(rx + dp(140), y + dp(16), rw - dp(158), dp(64));
     if (hist.size() > 1) {
@@ -1108,23 +1080,23 @@ void drawHome(gp::Graphics &gr) {
     };
     bool rec = phone::recording();
     Act acts[] = {
-        {L"\xE710", i18n::text(L"Install app"), on,
+        {L"\xE710", L"Install app", on,
          [] {
              auto f = pickFiles(true);
              if (!f.empty())
                  installOrSend(f);
          }},
-        {L"\xE724", i18n::text(L"Send files"), on,
+        {L"\xE724", L"Send files", on,
          [] {
              auto f = pickFiles(false);
              if (!f.empty())
                  installOrSend(f);
          }},
-        {L"\xE722", i18n::text(L"Screenshot"), on, [] { tool([] { screenshot(reporter()); }); }},
-        {rec ? L"\xE71A" : L"\xE7C8", rec ? i18n::text(L"Stop recording") : i18n::text(L"Record"), running(),
+        {L"\xE722", L"Screenshot", on, [] { tool([] { screenshot(reporter()); }); }},
+        {rec ? L"\xE71A" : L"\xE7C8", rec ? L"Stop recording" : L"Record", running(),
          [] { tool([] { toggleRecording(reporter()); }); }},
-        {L"\xE7AD", i18n::text(L"Rotate"), on, [] { tool([] { phone::rotate(); }); }},
-        {L"\xE8B7", i18n::text(L"Captures"), true, [] { openFolder(capturesFolder()); }},
+        {L"\xE7AD", L"Rotate", on, [] { tool([] { phone::rotate(); }); }},
+        {L"\xE8B7", L"Captures", true, [] { openFolder(capturesFolder()); }},
     };
     for (int i = 0; i < 6; i++) {
         gp::RectF t(rx + (i % 3) * (tw + dp(8)), y + (i / 3) * (th + dp(8)), tw, th);
@@ -1161,7 +1133,6 @@ void refreshVault() {
 }
 void reloadRecovery() {
     loadSettings(g.set, g.firstRun);
-    i18n::language(g.set.language);
     phone::backgroundPolicy(g.set.backgroundRate, g.set.backgroundMute, g.set.rate);
     findPaths();
     presets::invalidate();
@@ -1186,36 +1157,36 @@ void drawRecovery(gp::Graphics &gr) {
         return;
     }
     const float x = X0(), w = CW();
-    pageHeader(gr, i18n::text(L"Velox Vault"), i18n::text(L"Private recovery points. A way back that keeps your old phone intact."), 155);
-    button(gr, gp::RectF(x + w - dp(143), dp(29), dp(143), dp(34)), i18n::text(L"Schedule & repair"), Btn::Secondary, !g.busy,
+    pageHeader(gr, L"Velox Vault", L"Private recovery points. A way back that keeps your old phone intact.", 155);
+    button(gr, gp::RectF(x + w - dp(143), dp(29), dp(143), dp(34)), L"Schedule & repair", Btn::Secondary, !g.busy,
            [] { g.recoveryTab = 1; });
     card(gr, gp::RectF(x, dp(96), w, dp(98)));
     text(gr, L"\xE8F1", gp::RectF(x + dp(14), dp(103), dp(42), dp(48)), *g.fIconBig, C_ACCENT, gp::StringAlignmentCenter);
     text(gr,
          vault::progress.running ? vault::progress.text()
-         : running()             ? i18n::text(L"Stop the phone to make a consistent backup")
-                                 : i18n::text(L"Your phone, ready to come back"),
+         : running()             ? L"Stop the phone to make a consistent backup"
+                                 : L"Your phone, ready to come back",
          gp::RectF(x + dp(70), dp(105), w - dp(90), dp(28)), *g.fBold, C_TEXT);
-    text(gr, i18n::text(L"Backups contain apps, accounts and saves. Keep them private."),
+    text(gr, L"Backups contain apps, accounts and saves. Keep them private.",
          gp::RectF(x + dp(70), dp(137), w - dp(90), dp(22)), *g.fSmall, C_DIM);
     if (vault::progress.running) {
         roundFill(gr, gp::RectF(x + dp(18), dp(174), w - dp(36), dp(6)), dp(3), C_CHIP);
         gradientFill(gr, gp::RectF(x + dp(18), dp(174), std::max(dp(4), (w - dp(36)) * vault::progress.fraction), dp(6)), dp(3));
     }
     float bw = (w - dp(16)) / 3;
-    button(gr, gp::RectF(x, dp(207), bw, dp(38)), i18n::text(L"Create backup"), Btn::Primary, !running() && idle() && !g.busy, [] {
+    button(gr, gp::RectF(x, dp(207), bw, dp(38)), L"Create backup", Btn::Primary, !running() && idle() && !g.busy, [] {
         tool([] {
             vault::create(reporter());
             PostMessageW(g.hwnd, WM_APP + 45, 0, 0);
         });
     });
-    button(gr, gp::RectF(x + bw + dp(8), dp(207), bw, dp(38)), i18n::text(L"Browse backup"), Btn::Secondary, !g.busy, [] {
-        auto folder = chooseFolder(i18n::text(L"Choose a private Velox .vbackup folder"));
+    button(gr, gp::RectF(x + bw + dp(8), dp(207), bw, dp(38)), L"Browse backup", Btn::Secondary, !g.busy, [] {
+        auto folder = chooseFolder(L"Choose a private Velox .vbackup folder");
         if (folder.empty())
             return;
         auto entry = vault::inspect(folder);
         if (!entry.valid) {
-            say(i18n::text(L"Choose a completed Velox backup with manifest.vlx."), true);
+            say(L"Choose a completed Velox backup with manifest.vlx.", true);
             return;
         }
         g.backups.insert(g.backups.begin(), entry);
@@ -1224,32 +1195,31 @@ void drawRecovery(gp::Graphics &gr) {
     });
     if (vault::progress.running) {
         g.vaultAllow = true;
-        button(gr, gp::RectF(x + 2 * (bw + dp(8)), dp(207), bw, dp(38)), i18n::text(L"Cancel"), Btn::Secondary, true,
+        button(gr, gp::RectF(x + 2 * (bw + dp(8)), dp(207), bw, dp(38)), L"Cancel", Btn::Secondary, true,
                [] { vault::progress.cancel = true; });
         g.vaultAllow = false;
     } else
-        button(gr, gp::RectF(x + 2 * (bw + dp(8)), dp(207), bw, dp(38)), i18n::text(L"Vault location"), Btn::Secondary, !g.busy, [] {
-            auto f = chooseFolder(i18n::text(L"Choose where private phone backups are kept"));
+        button(gr, gp::RectF(x + 2 * (bw + dp(8)), dp(207), bw, dp(38)), L"Vault location", Btn::Secondary, !g.busy, [] {
+            auto f = chooseFolder(L"Choose where private phone backups are kept");
             if (!f.empty()) {
                 if (vault::setFolder(f)) {
                     refreshVault();
-                    say(i18n::text(L"Vault location updated."));
+                    say(L"Vault location updated.");
                 } else
-                    say(i18n::text(L"Choose a writable local folder without links."), true);
+                    say(L"Choose a writable local folder without links.", true);
             }
         });
-    label(gr, i18n::text(L"RECOVERY POINTS"), x, dp(268), w);
-    button(gr, gp::RectF(x + w - dp(142), dp(260), dp(65), dp(28)), i18n::text(L"Previous"), Btn::Ghost, g.backupPage > 0,
+    label(gr, L"RECOVERY POINTS", x, dp(268), w);
+    button(gr, gp::RectF(x + w - dp(142), dp(260), dp(65), dp(28)), L"Previous", Btn::Ghost, g.backupPage > 0,
            [] { --g.backupPage; });
-    button(gr, gp::RectF(x + w - dp(70), dp(260), dp(65), dp(28)), i18n::text(L"Next"), Btn::Ghost,
+    button(gr, gp::RectF(x + w - dp(70), dp(260), dp(65), dp(28)), L"Next", Btn::Ghost,
            (g.backupPage + 1) * 2 < int(g.backups.size()), [] { ++g.backupPage; });
     if (g.backups.empty()) {
         card(gr, gp::RectF(x, dp(303), w, dp(180)));
-        text(gr, i18n::text(L"Make your first recovery point"), gp::RectF(x + dp(24), dp(326), w - dp(48), dp(34)), *g.fBig, C_TEXT);
+        text(gr, L"Make your first recovery point", gp::RectF(x + dp(24), dp(326), w - dp(48), dp(34)), *g.fBig, C_TEXT);
         text(gr,
-             i18n::text(
-                 L"Stop the phone, then create a verified copy. Restores use a separate data folder; the previous phone stays available "
-                 L"through Undo."),
+             L"Stop the phone, then create a verified copy. Restores use a separate data folder; the previous phone stays available "
+                 L"through Undo.",
              gp::RectF(x + dp(24), dp(369), w - dp(48), dp(80)), *g.fText, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentCenter, true);
     }
     for (int row = 0; row < 2; row++) {
@@ -1261,23 +1231,23 @@ void drawRecovery(gp::Graphics &gr) {
         int id = addHit(r, true, [entry] { g.selectedBackup = entry.path; });
         roundFill(gr, r, dp(14), entry.path == g.selectedBackup ? 0xff2b2544 : g.hover == id ? C_CHIP : C_CARD);
         text(gr, entry.name, gp::RectF(x + dp(18), r.Y + dp(11), w - dp(36), dp(25)), *g.fBold, C_TEXT);
-        std::wstring detail = std::to_wstring((entry.bytes + (1 << 19)) >> 20) + i18n::text(L" MB · ") + std::to_wstring(entry.files) +
-                              i18n::text(L" files · ") + (entry.valid ? i18n::text(L"Ready to verify") : i18n::text(L"Needs attention"));
+        std::wstring detail = std::to_wstring((entry.bytes + (1 << 19)) >> 20) + L" MB · " + std::to_wstring(entry.files) +
+                              L" files · " + (entry.valid ? L"Ready to verify" : L"Needs attention");
         text(gr, detail, gp::RectF(x + dp(18), r.Y + dp(45), w - dp(36), dp(24)), *g.fSmall, entry.valid ? C_DIM : C_WARN);
     }
     bool selected = !g.selectedBackup.empty() && !g.busy;
-    button(gr, gp::RectF(x, dp(520), bw, dp(36)), i18n::text(L"Verify files"), Btn::Secondary, selected, [] {
+    button(gr, gp::RectF(x, dp(520), bw, dp(36)), L"Verify files", Btn::Secondary, selected, [] {
         auto path = g.selectedBackup;
         tool([path] { vault::verify(path, reporter()); });
     });
-    button(gr, gp::RectF(x + bw + dp(8), dp(520), bw, dp(36)), i18n::text(L"Restore as new phone"), Btn::Primary,
+    button(gr, gp::RectF(x + bw + dp(8), dp(520), bw, dp(36)), L"Restore as new phone", Btn::Primary,
            selected && !running() && idle(), [] {
                auto path = g.selectedBackup;
                studio::confirm(
-                   g.hwnd, i18n::text(L"Restore this recovery point?"),
-                   i18n::text(L"A separate phone will be prepared and checked. Your current phone data stays intact. Controls and phone "
-                              L"preferences switch to the backup; Undo returns to the previous setup."),
-                   i18n::text(L"Prepare restore"), [path](bool yes) {
+                   g.hwnd, L"Restore this recovery point?",
+                   L"A separate phone will be prepared and checked. Your current phone data stays intact. Controls and phone "
+                              L"preferences switch to the backup; Undo returns to the previous setup.",
+                   L"Prepare restore", [path](bool yes) {
                        if (!yes)
                            return;
                        tool([path] {
@@ -1290,47 +1260,46 @@ void drawRecovery(gp::Graphics &gr) {
                        });
                    });
            });
-    button(gr, gp::RectF(x + 2 * (bw + dp(8)), dp(520), bw, dp(36)), i18n::text(L"Undo last restore"), Btn::Secondary,
+    button(gr, gp::RectF(x + 2 * (bw + dp(8)), dp(520), bw, dp(36)), L"Undo last restore", Btn::Secondary,
            !running() && idle() && !g.busy && vault::canUndo(), [] {
                studio::confirm(
-                   g.hwnd, i18n::text(L"Return to the previous phone?"),
-                   i18n::text(
-                       L"The current recovered phone remains on disk. Your previous phone, controls and preferences become active again."),
-                   i18n::text(L"Undo restore"), [](bool yes) {
+                   g.hwnd, L"Return to the previous phone?",
+                   L"The current recovered phone remains on disk. Your previous phone, controls and preferences become active again.",
+                   L"Undo restore", [](bool yes) {
                        if (yes && vault::undo(reporter()))
                            reloadRecovery();
                    });
            });
-    button(gr, gp::RectF(x, dp(571), bw, dp(32)), i18n::text(L"Diagnostics"), Btn::Ghost, !g.busy,
-           [] { showText(i18n::text(L"Velox diagnostics · review before sharing"), vault::diagnostics()); });
-    button(gr, gp::RectF(x + bw + dp(8), dp(571), bw, dp(32)), i18n::text(L"Open vault"), Btn::Ghost, !g.busy, [] {
+    button(gr, gp::RectF(x, dp(571), bw, dp(32)), L"Diagnostics", Btn::Ghost, !g.busy,
+           [] { showText(L"Velox diagnostics · review before sharing", vault::diagnostics()); });
+    button(gr, gp::RectF(x + bw + dp(8), dp(571), bw, dp(32)), L"Open vault", Btn::Ghost, !g.busy, [] {
         createDirs(vault::folder());
         openFolder(vault::folder());
     });
-    button(gr, gp::RectF(x + 2 * (bw + dp(8)), dp(571), bw, dp(32)), i18n::text(L"Refresh"), Btn::Ghost, !g.busy, refreshVault);
+    button(gr, gp::RectF(x + 2 * (bw + dp(8)), dp(571), bw, dp(32)), L"Refresh", Btn::Ghost, !g.busy, refreshVault);
 }
 
 void drawRecoveryTools(gp::Graphics &gr) {
     const float x = X0(), w = CW();
-    pageHeader(gr, i18n::text(L"Velox Care"), i18n::text(L"Quiet protection. Clear recovery. Your data stays yours."), 155);
-    button(gr, gp::RectF(x + w - dp(143), dp(29), dp(143), dp(34)), i18n::text(L"Recovery points"), Btn::Secondary, !g.busy, [] {
+    pageHeader(gr, L"Velox Care", L"Quiet protection. Clear recovery. Your data stays yours.", 155);
+    button(gr, gp::RectF(x + w - dp(143), dp(29), dp(143), dp(34)), L"Recovery points", Btn::Secondary, !g.busy, [] {
         g.recoveryTab = 0;
         refreshVault();
     });
     segments(
-        gr, gp::RectF(x, dp(96), w, dp(36)), {i18n::text(L"Backup schedule"), i18n::text(L"Startup repair")}, g.recoveryTab - 1,
+        gr, gp::RectF(x, dp(96), w, dp(36)), {L"Backup schedule", L"Startup repair"}, g.recoveryTab - 1,
         [](int) { return !g.busy; }, [](int n) { g.recoveryTab = n + 1; });
     if (g.recoveryTab == 1) {
         auto s = vault::schedule();
         card(gr, gp::RectF(x, dp(151), w, dp(96)));
-        text(gr, i18n::text(L"Back up when you're done playing"), gp::RectF(x + dp(18), dp(162), w - dp(36), dp(27)), *g.fBig, C_TEXT);
+        text(gr, L"Back up when you're done playing", gp::RectF(x + dp(18), dp(162), w - dp(36), dp(27)), *g.fBig, C_TEXT);
         text(gr,
-             i18n::text(L"Runs while these controls are open and this phone is stopped. Due backups wait for you to finish; games are "
-                        L"never stopped automatically."),
+             L"Runs while these controls are open and this phone is stopped. Due backups wait for you to finish; games are "
+                        L"never stopped automatically.",
              gp::RectF(x + dp(18), dp(195), w - dp(36), dp(44)), *g.fSmall, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
-        label(gr, i18n::text(L"FREQUENCY"), x, dp(263), w);
+        label(gr, L"FREQUENCY", x, dp(263), w);
         segments(
-            gr, gp::RectF(x, dp(286), w, dp(36)), {i18n::text(L"Off"), i18n::text(L"Daily"), i18n::text(L"Weekly")},
+            gr, gp::RectF(x, dp(286), w, dp(36)), {L"Off", L"Daily", L"Weekly"},
             s.days == 7   ? 2
             : s.days == 1 ? 1
                           : 0,
@@ -1338,7 +1307,7 @@ void drawRecoveryTools(gp::Graphics &gr) {
             [s](int n) mutable {
                 s.days = n == 2 ? 7 : n;
                 if (!vault::schedule(s))
-                    say(i18n::text(L"Couldn't save backup schedule."), true);
+                    say(L"Couldn't save backup schedule.", true);
             });
         auto numericChoices = [&](float y, std::vector<int> values, int selected, std::function<void(int)> choose) {
             if (std::find(values.begin(), values.end(), selected) == values.end())
@@ -1352,58 +1321,58 @@ void drawRecoveryTools(gp::Graphics &gr) {
                 gr, gp::RectF(x, dp(y), w, dp(36)), names, index, [](int) { return !g.busy; },
                 [values, choose](int n) { choose(values[n]); });
         };
-        label(gr, i18n::text(L"MAXIMUM SCHEDULED RECOVERY POINTS"), x, dp(340), w);
+        label(gr, L"MAXIMUM SCHEDULED RECOVERY POINTS", x, dp(340), w);
         numericChoices(363, {1, 3, 5, 10, 20}, s.keep, [s](int n) mutable {
             s.keep = n;
             vault::schedule(s);
         });
-        label(gr, i18n::text(L"SCHEDULED BACKUP BUDGET (GB)"), x, dp(417), w);
+        label(gr, L"SCHEDULED BACKUP BUDGET (GB)", x, dp(417), w);
         numericChoices(440, {10, 25, 50, 100, 250, 500}, s.limitGB, [s](int n) mutable {
             s.limitGB = n;
             vault::schedule(s);
         });
         text(gr,
-             i18n::text(L"At either limit, scheduling pauses. Move old scheduled backups out of the vault to make room. Manual backups are "
-                        L"kept. No recovery point is deleted automatically."),
+             L"At either limit, scheduling pauses. Move old scheduled backups out of the vault to make room. Manual backups are "
+                        L"kept. No recovery point is deleted automatically.",
              gp::RectF(x, dp(491), w, dp(61)), *g.fSmall, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
         text(gr,
-             s.status.empty() ? (s.days ? i18n::text(L"Ready · due backups run the next time this phone is off.")
-                                        : i18n::text(L"Automatic backups are off."))
-                              : i18n::tr(s.status),
+             s.status.empty() ? (s.days ? L"Ready · due backups run the next time this phone is off."
+                                        : L"Automatic backups are off.")
+                              : std::wstring(s.status),
              gp::RectF(x, dp(563), w - (s.paused ? dp(148) : 0), dp(48)), *g.fSmall, C_ACCENT, gp::StringAlignmentNear,
              gp::StringAlignmentNear, true);
         if (s.paused && !vault::progress.running)
-            button(gr, gp::RectF(x + w - dp(140), dp(563), dp(140), dp(34)), i18n::text(L"Resume schedule"), Btn::Secondary,
+            button(gr, gp::RectF(x + w - dp(140), dp(563), dp(140), dp(34)), L"Resume schedule", Btn::Secondary,
                    !g.busy && s.days, [s] { vault::schedule(s); });
     } else {
         card(gr, gp::RectF(x, dp(151), w, dp(151)));
-        text(gr, i18n::text(L"A clean start, with your data kept"), gp::RectF(x + dp(18), dp(166), w - dp(36), dp(30)), *g.fH2, C_TEXT);
+        text(gr, L"A clean start, with your data kept", gp::RectF(x + dp(18), dp(166), w - dp(36), dp(30)), *g.fH2, C_TEXT);
         text(gr,
-             i18n::text(L"Velox checks Google's tool signatures, rebuilds the phone's device configuration and bypasses stale quick-boot "
-                        L"state. It keeps installed apps, accounts, saves and your selected performance settings."),
+             L"Velox checks Google's tool signatures, rebuilds the phone's device configuration and bypasses stale quick-boot "
+                        L"state. It keeps installed apps, accounts, saves and your selected performance settings.",
              gp::RectF(x + dp(18), dp(207), w - dp(36), dp(77)), *g.fText, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
-        button(gr, gp::RectF(x, dp(320), w, dp(40)), i18n::text(L"Repair next startup"), Btn::Primary, idle() && !running() && !g.busy, [] {
+        button(gr, gp::RectF(x, dp(320), w, dp(40)), L"Repair next startup", Btn::Primary, idle() && !running() && !g.busy, [] {
             auto s = g.set;
             tool([s] { phone::repairStartup(s, reporter()); });
         });
         card(gr, gp::RectF(x, dp(378), w, dp(112)));
-        text(gr, host().hypervisor ? i18n::text(L"Windows virtualization is ready") : i18n::text(L"Windows virtualization needs attention"),
+        text(gr, host().hypervisor ? L"Windows virtualization is ready" : L"Windows virtualization needs attention",
              gp::RectF(x + dp(18), dp(390), w - dp(36), dp(27)), *g.fBold, host().hypervisor ? C_GOOD : C_WARN);
         text(gr,
-             i18n::text(L"If Android tools are missing, choose the SDK on the Phone page. If disks are missing, restore a verified Vault "
-                        L"backup. Repair never wipes phone data."),
+             L"If Android tools are missing, choose the SDK on the Phone page. If disks are missing, restore a verified Vault "
+                        L"backup. Repair never wipes phone data.",
              gp::RectF(x + dp(18), dp(428), w - dp(36), dp(53)), *g.fSmall, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
         float half = (w - dp(12)) / 2;
-        button(gr, gp::RectF(x, dp(508), half, dp(36)), i18n::text(L"Review diagnostics"), Btn::Secondary, !g.busy,
-               [] { showText(i18n::text(L"Velox diagnostics · review before sharing"), vault::diagnostics()); });
-        button(gr, gp::RectF(x + half + dp(12), dp(508), half, dp(36)), i18n::text(L"Android setup"), Btn::Secondary, !g.busy,
+        button(gr, gp::RectF(x, dp(508), half, dp(36)), L"Review diagnostics", Btn::Secondary, !g.busy,
+               [] { showText(L"Velox diagnostics · review before sharing", vault::diagnostics()); });
+        button(gr, gp::RectF(x + half + dp(12), dp(508), half, dp(36)), L"Android setup", Btn::Secondary, !g.busy,
                [] { g.page = PHONE; });
-        text(gr, i18n::text(L"You can cancel startup from the main button at any time. Only this phone's owned emulator is stopped."),
+        text(gr, L"You can cancel startup from the main button at any time. Only this phone's owned emulator is stopped.",
              gp::RectF(x, dp(563), w, dp(47)), *g.fSmall, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
     }
     if (vault::progress.running) {
         g.vaultAllow = true;
-        button(gr, gp::RectF(x + w - dp(100), dp(563), dp(100), dp(34)), i18n::text(L"Cancel"), Btn::Secondary, true,
+        button(gr, gp::RectF(x + w - dp(100), dp(563), dp(100), dp(34)), L"Cancel", Btn::Secondary, true,
                [] { vault::progress.cancel = true; });
         g.vaultAllow = false;
     }
@@ -1418,7 +1387,7 @@ void refreshInstances() {
 
 void scanStorage(const instances::Info &info) {
     g.storage = {};
-    g.storage.error = i18n::text(L"Scanning storage…");
+    g.storage.error = L"Scanning storage…";
     tool([info] {
         auto result = std::make_unique<instances::Storage>(instances::storage(info.id));
         if (PostMessageW(g.hwnd, WM_APP + 57, 0, reinterpret_cast<LPARAM>(result.get())))
@@ -1439,12 +1408,12 @@ void instanceUpdated(const instances::Info &info) {
 void drawManagedPhone(gp::Graphics &gr, const instances::Info &info) {
     const float x = X0(), w = CW(), half = (w - dp(12)) / 2;
     text(gr, info.name, gp::RectF(x, dp(24), w - dp(145), dp(30)), *g.fTitle, C_TEXT, gp::StringAlignmentNear, gp::StringAlignmentCenter,
-         false, true);
-    text(gr, i18n::text(L"Your phone. Your setup. Room to grow."), gp::RectF(x, dp(56), w, dp(20)), *g.fText, C_DIM);
-    button(gr, gp::RectF(x + w - dp(130), dp(29), dp(130), dp(34)), i18n::text(L"All phones"), Btn::Secondary, !g.busy,
+         false);
+    text(gr, L"Your phone. Your setup. Room to grow.", gp::RectF(x, dp(56), w, dp(20)), *g.fText, C_DIM);
+    button(gr, gp::RectF(x + w - dp(130), dp(29), dp(130), dp(34)), L"All phones", Btn::Secondary, !g.busy,
            [] { g.managedPhone.reset(); });
     segments(
-        gr, gp::RectF(x, dp(96), w, dp(36)), {i18n::text(L"Identity & copies"), i18n::text(L"Storage")}, g.instanceTab,
+        gr, gp::RectF(x, dp(96), w, dp(36)), {L"Identity & copies", L"Storage"}, g.instanceTab,
         [](int) { return !g.busy; },
         [info](int i) {
             g.instanceTab = i;
@@ -1456,12 +1425,12 @@ void drawManagedPhone(gp::Graphics &gr, const instances::Info &info) {
         card(gr, gp::RectF(x, dp(151), w, dp(96)));
         art::logo(gr, x + dp(18), dp(171), dp(48));
         text(gr, info.name, gp::RectF(x + dp(82), dp(164), w - dp(250), dp(28)), *g.fH2, C_TEXT);
-        text(gr, info.id.empty() ? i18n::text(L"Main phone") : i18n::text(L"Independent Android phone"),
+        text(gr, info.id.empty() ? L"Main phone" : L"Independent Android phone",
              gp::RectF(x + dp(82), dp(200), w - dp(110), dp(23)), *g.fSmall, C_DIM);
-        button(gr, gp::RectF(x + w - dp(145), dp(174), dp(126), dp(34)), i18n::text(L"Rename"), Btn::Secondary, !g.busy, [info] {
-            studio::input(g.hwnd, i18n::text(L"Name your phone"),
-                          i18n::text(L"A name that makes this phone easy to find. Its apps and storage keep their identity."), info.name,
-                          i18n::text(L"Save name"), [info](const std::wstring &name) {
+        button(gr, gp::RectF(x + w - dp(145), dp(174), dp(126), dp(34)), L"Rename", Btn::Secondary, !g.busy, [info] {
+            studio::input(g.hwnd, L"Name your phone",
+                          L"A name that makes this phone easy to find. Its apps and storage keep their identity.", info.name,
+                          L"Save name", [info](const std::wstring &name) {
                               if (instances::rename(info.id, name, reporter())) {
                                   refreshInstances();
                                   if (info.current)
@@ -1473,26 +1442,25 @@ void drawManagedPhone(gp::Graphics &gr, const instances::Info &info) {
             float cx = x + full * (half + dp(12));
             card(gr, gp::RectF(cx, dp(265), half, dp(225)));
             text(gr, full ? L"\xE8A5" : L"\xE710", gp::RectF(cx + dp(18), dp(281), dp(36), dp(35)), *g.fIconBig, C_ACCENT);
-            text(gr, full ? i18n::text(L"Full cold clone") : i18n::text(L"Fresh template"),
+            text(gr, full ? L"Full cold clone" : L"Fresh template",
                  gp::RectF(cx + dp(18), dp(327), half - dp(36), dp(28)), *g.fBig, C_TEXT);
             text(gr,
-                 full ? i18n::text(L"A verified copy of apps, accounts, saves, settings and layouts. Keep it private. Some apps may ask "
-                                   L"you to sign in again.")
-                      : i18n::text(L"New Android storage with this phone's settings, keyboard/mouse layouts, controller setup and game "
-                                   L"presets. Ready for a different account."),
+                 full ? L"A verified copy of apps, accounts, saves, settings and layouts. Keep it private. Some apps may ask "
+                                   L"you to sign in again."
+                      : L"New Android storage with this phone's settings, keyboard/mouse layouts, controller setup and game "
+                                   L"presets. Ready for a different account.",
                  gp::RectF(cx + dp(18), dp(361), half - dp(36), dp(78)), *g.fText, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear,
                  true);
             button(
                 gr, gp::RectF(cx + dp(18), dp(444), half - dp(36), dp(32)),
-                full ? i18n::text(L"Clone phone") : i18n::text(L"Create from template"), full ? Btn::Secondary : Btn::Primary,
+                full ? L"Clone phone" : L"Create from template", full ? Btn::Secondary : Btn::Primary,
                 cold && g.phones.size() < 9, [info, full] {
                     studio::input(
-                        g.hwnd, full ? i18n::text(L"Clone phone") : i18n::text(L"Create from template"),
-                        full ? i18n::text(L"The clone contains private apps, accounts and saves. The source stays intact. Both phones need "
-                                          L"their own available CPU and memory budget.")
-                             : i18n::text(
-                                   L"The new phone uses fresh Android data. Your settings, game presets and saved controls carry across."),
-                        info.name.substr(0, 32) + i18n::text(L" copy"), i18n::text(L"Create phone"),
+                        g.hwnd, full ? L"Clone phone" : L"Create from template",
+                        full ? L"The clone contains private apps, accounts and saves. The source stays intact. Both phones need "
+                                          L"their own available CPU and memory budget."
+                             : L"The new phone uses fresh Android data. Your settings, game presets and saved controls carry across.",
+                        info.name.substr(0, 32) + L" copy", L"Create phone",
                         [info, full](const std::wstring &name) {
                             tool([info, full, name] {
                                 instances::clone(info.id, name, full, reporter());
@@ -1502,33 +1470,33 @@ void drawManagedPhone(gp::Graphics &gr, const instances::Info &info) {
                 });
         }
         text(gr,
-             cold ? i18n::text(L"Copies start with a full boot and automatic startup off.")
-                  : i18n::text(L"Stop the source phone and close its other controls before copying."),
+             cold ? L"Copies start with a full boot and automatic startup off."
+                  : L"Stop the source phone and close its other controls before copying.",
              gp::RectF(x, dp(511), w, dp(50)), *g.fSmall, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
     } else {
         auto s = g.storage;
         card(gr, gp::RectF(x, dp(151), w, dp(110)));
-        text(gr, s.error.empty() ? spaceText(s.allocated) + i18n::text(L" on disk") : s.error,
+        text(gr, s.error.empty() ? spaceText(s.allocated) + L" on disk" : s.error,
              gp::RectF(x + dp(18), dp(164), w - dp(155), dp(30)), *g.fH2, s.error.empty() ? C_TEXT : C_WARN);
-        text(gr, i18n::text(L"Phone files: ") + spaceText(s.phone) + i18n::text(L" · desktop data: ") + spaceText(s.desktop),
+        text(gr, L"Phone files: " + spaceText(s.phone) + L" · desktop data: " + spaceText(s.desktop),
              gp::RectF(x + dp(18), dp(200), w - dp(36), dp(23)), *g.fSmall, C_DIM);
-        text(gr, i18n::text(L"Shared Android SDK and Vault backups are excluded from phone usage."),
+        text(gr, L"Shared Android SDK and Vault backups are excluded from phone usage.",
              gp::RectF(x + dp(18), dp(231), w - dp(36), dp(19)), *g.fSmall, C_DIM);
-        button(gr, gp::RectF(x + w - dp(125), dp(168), dp(106), dp(32)), i18n::text(L"Rescan"), Btn::Secondary, !g.busy,
+        button(gr, gp::RectF(x + w - dp(125), dp(168), dp(106), dp(32)), L"Rescan", Btn::Secondary, !g.busy,
                [info] { scanStorage(info); });
         card(gr, gp::RectF(x, dp(276), w, dp(99)));
-        text(gr, i18n::text(L"Safe cleanup · ") + spaceText(s.reclaimable), gp::RectF(x + dp(18), dp(287), w - dp(36), dp(25)), *g.fBold,
+        text(gr, L"Safe cleanup · " + spaceText(s.reclaimable), gp::RectF(x + dp(18), dp(287), w - dp(36), dp(25)), *g.fBold,
              C_TEXT);
-        text(gr, i18n::text(L"Recycle quick-boot snapshots, disposable cache and logs. Apps and saves stay."),
+        text(gr, L"Recycle quick-boot snapshots, disposable cache and logs. Apps and saves stay.",
              gp::RectF(x + dp(18), dp(315), w - dp(190), dp(47)), *g.fSmall, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
-        button(gr, gp::RectF(x + w - dp(153), dp(325), dp(135), dp(32)), i18n::text(L"Review cleanup"), Btn::Secondary,
+        button(gr, gp::RectF(x + w - dp(153), dp(325), dp(135), dp(32)), L"Review cleanup", Btn::Secondary,
                cold && s.reclaimable > 0 && s.error.empty(), [info] {
-                   studio::confirm(g.hwnd, i18n::text(L"Safe cleanup"),
+                   studio::confirm(g.hwnd, L"Safe cleanup",
                                    info.name + L"\n\n" +
-                                       i18n::text(L"Move snapshots, cache.img, cache.img.qcow2, snapshot trust, emulator.log and "
+                                       L"Move snapshots, cache.img, cache.img.qcow2, snapshot trust, emulator.log and "
                                                   L"preview.png to the Windows Recycle Bin? Apps, accounts and saves stay. The next start "
-                                                  L"is a full boot. Disk space is reclaimed when you remove these items from the Bin."),
-                                   i18n::text(L"Recycle cache"), [info](bool yes) {
+                                                  L"is a full boot. Disk space is reclaimed when you remove these items from the Bin.",
+                                   L"Recycle cache", [info](bool yes) {
                                        if (yes)
                                            tool([info] {
                                                instances::cleanup(info.id, reporter());
@@ -1537,21 +1505,21 @@ void drawManagedPhone(gp::Graphics &gr, const instances::Info &info) {
                                    });
                });
         card(gr, gp::RectF(x, dp(390), w, dp(116)));
-        text(gr, i18n::text(L"Move to another drive"), gp::RectF(x + dp(18), dp(401), w - dp(36), dp(25)), *g.fBold, C_TEXT);
+        text(gr, L"Move to another drive", gp::RectF(x + dp(18), dp(401), w - dp(36), dp(25)), *g.fBold, C_TEXT);
         text(gr, s.home, gp::RectF(x + dp(18), dp(431), w - dp(36), dp(23)), *g.fSmall, C_DIM);
-        text(gr, i18n::text(L"A verified new copy becomes active. The original stays for Undo move."),
+        text(gr, L"A verified new copy becomes active. The original stays for Undo move.",
              gp::RectF(x + dp(18), dp(462), w - dp(190), dp(35)), *g.fSmall, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
-        button(gr, gp::RectF(x + w - dp(153), dp(462), dp(135), dp(30)), i18n::text(L"Choose drive…"), Btn::Primary,
+        button(gr, gp::RectF(x + w - dp(153), dp(462), dp(135), dp(30)), L"Choose drive…", Btn::Primary,
                cold && s.error.empty(), [info] {
-                   auto parent = chooseFolder(i18n::text(L"Choose a folder on the destination drive"));
+                   auto parent = chooseFolder(L"Choose a folder on the destination drive");
                    if (parent.empty())
                        return;
                    studio::confirm(
-                       g.hwnd, i18n::text(L"Move phone storage?"),
+                       g.hwnd, L"Move phone storage?",
                        info.name + L"\n\n" + parent + L"\n\n" +
-                           i18n::text(L"Velox creates and verifies a new copy before switching. The original remains on disk. Changes made "
-                                      L"after the move belong to the new copy; Undo returns to the earlier state."),
-                       i18n::text(L"Copy & switch"), [info, parent](bool yes) {
+                           L"Velox creates and verifies a new copy before switching. The original remains on disk. Changes made "
+                                      L"after the move belong to the new copy; Undo returns to the earlier state.",
+                       L"Copy & switch", [info, parent](bool yes) {
                            if (yes)
                                tool([info, parent] {
                                    instances::relocate(info.id, parent, reporter());
@@ -1560,18 +1528,17 @@ void drawManagedPhone(gp::Graphics &gr, const instances::Info &info) {
                        });
                });
         float storageButton = (w - dp(16)) / 3;
-        button(gr, gp::RectF(x, dp(522), storageButton, dp(34)), i18n::text(L"Open storage"), Btn::Secondary, !s.home.empty() && !g.busy,
+        button(gr, gp::RectF(x, dp(522), storageButton, dp(34)), L"Open storage", Btn::Secondary, !s.home.empty() && !g.busy,
                [s] { openFolder(s.home); });
-        button(gr, gp::RectF(x + storageButton + dp(8), dp(522), storageButton, dp(34)), i18n::text(L"Previous copy"), Btn::Secondary,
+        button(gr, gp::RectF(x + storageButton + dp(8), dp(522), storageButton, dp(34)), L"Previous copy", Btn::Secondary,
                !g.busy && !s.previous.empty(), [s] { openFolder(s.previous + L"\\avd\\Gaming_Phone.avd"); });
         button(
-            gr, gp::RectF(x + 2 * (storageButton + dp(8)), dp(522), storageButton, dp(34)), i18n::text(L"Undo move"), Btn::Secondary,
+            gr, gp::RectF(x + 2 * (storageButton + dp(8)), dp(522), storageButton, dp(34)), L"Undo move", Btn::Secondary,
             cold && !s.previous.empty(), [info] {
                 studio::confirm(
-                    g.hwnd, i18n::text(L"Return to earlier storage?"),
-                    i18n::text(
-                        L"The earlier phone state becomes active. Newer changes in the moved copy stay there. Both copies remain on disk."),
-                    i18n::text(L"Undo move"), [info](bool yes) {
+                    g.hwnd, L"Return to earlier storage?",
+                    L"The earlier phone state becomes active. Newer changes in the moved copy stay there. Both copies remain on disk.",
+                    L"Undo move", [info](bool yes) {
                         if (yes)
                             tool([info] {
                                 instances::undoRelocation(info.id, reporter());
@@ -1583,7 +1550,7 @@ void drawManagedPhone(gp::Graphics &gr, const instances::Info &info) {
     if (vault::progress.running) {
         text(gr, vault::progress.text(), gp::RectF(x, dp(567), w - dp(110), dp(35)), *g.fSmall, C_DIM);
         g.vaultAllow = true;
-        button(gr, gp::RectF(x + w - dp(100), dp(567), dp(100), dp(32)), i18n::text(L"Cancel"), Btn::Secondary, true,
+        button(gr, gp::RectF(x + w - dp(100), dp(567), dp(100), dp(32)), L"Cancel", Btn::Secondary, true,
                [] { vault::progress.cancel = true; });
         g.vaultAllow = false;
     }
@@ -1597,7 +1564,7 @@ void drawInstances(gp::Graphics &gr) {
             }
     }
     const float x = X0(), w = CW();
-    pageHeader(gr, i18n::text(L"Velox instances"), i18n::text(L"Independent phones. Shared Android. Manage each one your way."));
+    pageHeader(gr, L"Velox instances", L"Independent phones. Shared Android. Manage each one your way.");
     card(gr, gp::RectF(x, dp(96), w, dp(70)));
     int active = 0, ram = 0, cores = 0;
     for (auto &i : g.phones)
@@ -1607,13 +1574,13 @@ void drawInstances(gp::Graphics &gr) {
             cores += i.cores;
         }
     text(gr,
-         std::to_wstring(active) + i18n::text(L" running · ") + std::to_wstring(cores) + i18n::text(L" cores · ") + std::to_wstring(ram) +
-             i18n::text(L" GB reserved"),
+         std::to_wstring(active) + L" running · " + std::to_wstring(cores) + L" cores · " + std::to_wstring(ram) +
+             L" GB reserved",
          gp::RectF(x + dp(18), dp(104), w - dp(200), dp(25)), *g.fBold, C_TEXT);
-    text(gr, i18n::text(L"Shared Android. Separate apps, saves and controls."), gp::RectF(x + dp(18), dp(133), w - dp(200), dp(19)),
+    text(gr, L"Shared Android. Separate apps, saves and controls.", gp::RectF(x + dp(18), dp(133), w - dp(200), dp(19)),
          *g.fSmall, C_DIM);
     button(
-        gr, gp::RectF(x + w - dp(172), dp(113), dp(154), dp(36)), i18n::text(L"New phone"), Btn::Primary,
+        gr, gp::RectF(x + w - dp(172), dp(113), dp(154), dp(36)), L"New phone", Btn::Primary,
         !g.busy && !paths().sdk.empty() && g.phones.size() < 9,
         [] {
             auto sdk = paths().sdk;
@@ -1632,46 +1599,45 @@ void drawInstances(gp::Graphics &gr) {
         card(gr, gp::RectF(x, y, w, dp(116)));
         art::logo(gr, x + dp(16), y + dp(13), dp(30));
         text(gr, info.name, gp::RectF(x + dp(58), y + dp(10), w - dp(245), dp(27)), *g.fH2, C_TEXT);
-        button(gr, gp::RectF(x + w - dp(98), y + dp(11), dp(82), dp(29)), i18n::text(L"Manage"), Btn::Secondary, !g.busy, [info] {
+        button(gr, gp::RectF(x + w - dp(98), y + dp(11), dp(82), dp(29)), L"Manage", Btn::Secondary, !g.busy, [info] {
             g.managedPhone = info.id;
             g.instanceTab = 0;
         });
         text(gr,
-             info.current    ? i18n::text(L"THIS PHONE")
-             : info.starting ? i18n::text(L"STARTING")
-             : info.active   ? i18n::text(L"RUNNING")
-                             : i18n::text(L"READY"),
+             info.current    ? L"THIS PHONE"
+             : info.starting ? L"STARTING"
+             : info.active   ? L"RUNNING"
+                             : L"READY",
              gp::RectF(x + w - dp(224), y + dp(15), dp(112), dp(22)), *g.fSmallBold, info.active ? C_GOOD : C_DIM, gp::StringAlignmentFar);
         text(gr,
-             info.starting ? i18n::text(L"Android is starting…")
-             : info.active ? std::to_wstring(info.cores) + i18n::text(L" cores · ") + std::to_wstring(info.memory) +
-                                 i18n::text(L" GB reserved · independent phone data")
+             info.starting ? L"Android is starting…"
+             : info.active ? std::to_wstring(info.cores) + L" cores · " + std::to_wstring(info.memory) +
+                                 L" GB reserved · independent phone data"
              : !info.error.empty() ? info.error
-                                   : i18n::text(L"Ready for its own apps, accounts and games"),
+                                   : L"Ready for its own apps, accounts and games",
              gp::RectF(x + dp(58), y + dp(41), w - dp(78), dp(22)), *g.fSmall, !info.active && !info.error.empty() ? C_BAD : C_DIM);
         const float actionsX = x + dp(16), gap = dp(8), actionW = (w - dp(32) - 3 * gap) / 4;
-        button(gr, gp::RectF(actionsX, y + dp(75), actionW, dp(29)), i18n::text(L"Open controls"), Btn::Secondary, !g.busy,
+        button(gr, gp::RectF(actionsX, y + dp(75), actionW, dp(29)), L"Open controls", Btn::Secondary, !g.busy,
                [info] { instances::command(info.id, instances::Command::Open, reporter()); });
         button(gr, gp::RectF(actionsX + actionW + gap, y + dp(75), actionW, dp(29)),
-               info.starting ? i18n::text(L"Starting…")
-               : info.active ? i18n::text(L"Stop phone")
-                             : i18n::text(L"Start phone"),
+               info.starting ? L"Starting…"
+               : info.active ? L"Stop phone"
+                             : L"Start phone",
                info.active ? Btn::Secondary : Btn::Primary, !g.busy && !info.starting,
                [info] { instances::command(info.id, info.active ? instances::Command::Stop : instances::Command::Start, reporter()); });
-        button(gr, gp::RectF(actionsX + 2 * (actionW + gap), y + dp(75), actionW, dp(29)), i18n::text(L"Close controls"), Btn::Ghost,
+        button(gr, gp::RectF(actionsX + 2 * (actionW + gap), y + dp(75), actionW, dp(29)), L"Close controls", Btn::Ghost,
                !g.busy && info.window && !info.current,
                [info] { instances::command(info.id, instances::Command::CloseControls, reporter()); });
         button(gr, gp::RectF(actionsX + 3 * (actionW + gap), y + dp(75), actionW, dp(29)),
-               info.id.empty() ? i18n::text(L"Main phone") : i18n::text(L"Remove phone"), Btn::Ghost,
+               info.id.empty() ? L"Main phone" : L"Remove phone", Btn::Ghost,
                !g.busy && !info.id.empty() && !info.current && !info.active && !info.starting && !info.window, [info] {
                    studio::confirm(
-                       g.hwnd, i18n::text(L"Remove phone"),
-                       i18n::text(L"Move this phone to the Windows Recycle Bin?") + std::wstring(L"\n\n") + info.name + L"\n\n" +
-                           i18n::text(
-                               L"Its apps, accounts, saves and settings move with it. The main phone, shared Android and external backups "
-                               L"stay in place. Restore its folder from the Recycle Bin to undo. Disk space is freed when you empty it.") +
-                           L"\n\n" + i18n::text(L"Folder to restore: ") + info.id,
-                       i18n::text(L"Move to Recycle Bin"), [info](bool accepted) {
+                       g.hwnd, L"Remove phone",
+                       L"Move this phone to the Windows Recycle Bin?" + std::wstring(L"\n\n") + info.name + L"\n\n" +
+                           L"Its apps, accounts, saves and settings move with it. The main phone, shared Android and external backups "
+                               L"stay in place. Restore its folder from the Recycle Bin to undo. Disk space is freed when you empty it." +
+                           L"\n\n" + L"Folder to restore: " + info.id,
+                       L"Move to Recycle Bin", [info](bool accepted) {
                            if (accepted)
                                tool([info] {
                                    instances::recycle(info.id, reporter());
@@ -1680,10 +1646,10 @@ void drawInstances(gp::Graphics &gr) {
                        });
                });
     }
-    button(gr, gp::RectF(x, dp(578), dp(108), dp(30)), i18n::text(L"Previous"), Btn::Ghost, g.instancePage > 0, [] { --g.instancePage; });
-    button(gr, gp::RectF(x + (w - dp(180)) / 2, dp(578), dp(180), dp(30)), i18n::text(L"Recycle Bin"), Btn::Ghost, true,
+    button(gr, gp::RectF(x, dp(578), dp(108), dp(30)), L"Previous", Btn::Ghost, g.instancePage > 0, [] { --g.instancePage; });
+    button(gr, gp::RectF(x + (w - dp(180)) / 2, dp(578), dp(180), dp(30)), L"Recycle Bin", Btn::Ghost, true,
            [] { ShellExecuteW(g.hwnd, L"open", L"shell:RecycleBinFolder", nullptr, nullptr, SW_SHOWNORMAL); });
-    button(gr, gp::RectF(x + w - dp(108), dp(578), dp(108), dp(30)), i18n::text(L"Next"), Btn::Ghost,
+    button(gr, gp::RectF(x + w - dp(108), dp(578), dp(108), dp(30)), L"Next", Btn::Ghost,
            (g.instancePage + 1) * 3 < int(g.phones.size()), [] { ++g.instancePage; });
 }
 
@@ -1703,9 +1669,9 @@ std::wstring searchKey(const std::wstring &value) {
 void drawLibrary(gp::Graphics &gr) {
     g.libraryCards.clear();
     const float x = X0(), w = CW();
-    pageHeader(gr, i18n::text(L"Your game library"), i18n::text(L"Your games. Your apps. One play space."), 132);
+    pageHeader(gr, L"Your game library", L"Your games. Your apps. One play space.", 132);
     button(
-        gr, gp::RectF(x + w - dp(120), dp(28), dp(120), dp(34)), i18n::text(L"Install app"), Btn::Secondary, running() && !g.busy,
+        gr, gp::RectF(x + w - dp(120), dp(28), dp(120), dp(34)), L"Install app", Btn::Secondary, running() && !g.busy,
         [] {
             auto files = pickFiles(true);
             if (!files.empty())
@@ -1719,11 +1685,11 @@ void drawLibrary(gp::Graphics &gr) {
         placeField(g.searchEdit, static_cast<int>(x + dp(46)), static_cast<int>(dp(112)), static_cast<int>(w - dp(166)),
                    static_cast<int>(dp(24)));
     button(gr, gp::RectF(x + w - dp(106), dp(105), dp(96), dp(34)),
-           experience::libraryBusy() ? i18n::text(L"Loading…") : i18n::text(L"Refresh"), Btn::Secondary,
+           experience::libraryBusy() ? L"Loading…" : L"Refresh", Btn::Secondary,
            running() && !experience::libraryBusy(), [] { experience::requestLibrary(); });
     segments(
         gr, gp::RectF(x, dp(162), w, dp(36)),
-        {i18n::text(L"All apps"), i18n::text(L"Favorites"), i18n::text(L"Games"), i18n::text(L"Recent")}, g.libraryFilter,
+        {L"All apps", L"Favorites", L"Games", L"Recent"}, g.libraryFilter,
         [](int) { return true; },
         [](int i) {
             g.libraryFilter = i;
@@ -1745,18 +1711,18 @@ void drawLibrary(gp::Graphics &gr) {
     if (apps.empty()) {
         card(gr, gp::RectF(x, dp(214), w, dp(302)));
         art::logo(gr, x + w / 2 - dp(33), dp(250), dp(66));
-        std::wstring title = experience::libraryBusy()                     ? i18n::text(L"Building your library…")
-                             : !running() && experience::library().empty() ? i18n::text(L"Your next game starts here")
-                                                                           : i18n::text(L"Nothing here yet");
+        std::wstring title = experience::libraryBusy()                     ? L"Building your library…"
+                             : !running() && experience::library().empty() ? L"Your next game starts here"
+                                                                           : L"Nothing here yet";
         text(gr, title, gp::RectF(x, dp(336), w, dp(28)), *g.fH2, C_TEXT, gp::StringAlignmentCenter);
-        std::wstring hint = g.libraryFilter == 1   ? i18n::text(L"Use the star on an app to keep it close.")
-                            : g.libraryFilter == 2 ? i18n::text(L"Right-click an app and choose Mark as game to add it here.")
-                            : g.libraryFilter == 3 ? i18n::text(L"Open a game from Velox to see it here.")
-                                                   : i18n::text(L"Start your phone to discover its apps, or install a game from Overview.");
+        std::wstring hint = g.libraryFilter == 1   ? L"Use the star on an app to keep it close."
+                            : g.libraryFilter == 2 ? L"Right-click an app and choose Mark as game to add it here."
+                            : g.libraryFilter == 3 ? L"Open a game from Velox to see it here."
+                                                   : L"Start your phone to discover its apps, or install a game from Overview.";
         text(gr, hint, gp::RectF(x + dp(24), dp(374), w - dp(48), dp(48)), *g.fText, C_DIM, gp::StringAlignmentCenter,
              gp::StringAlignmentCenter, true);
         button(gr, gp::RectF(x + w / 2 - dp(90), dp(442), dp(180), dp(40)),
-               running() ? i18n::text(L"Install a game") : i18n::text(L"Start phone"), Btn::Primary, idle() && !g.busy, [] {
+               running() ? L"Install a game" : L"Start phone", Btn::Primary, idle() && !g.busy, [] {
                    if (!running())
                        startPhone();
                    else {
@@ -1794,16 +1760,16 @@ void drawLibrary(gp::Graphics &gr) {
             button(gr, gp::RectF(cx + cw - dp(44), cy + dp(12), dp(32), dp(32)), app.favorite ? L"★" : L"☆", Btn::Ghost,
                    running() && !g.busy, [app] { tool([app] { experience::favorite(app, reporter()); }); });
             text(gr, app.label, gp::RectF(cx + dp(14), cy + dp(65), cw - dp(28), dp(22)), *g.fBold, C_TEXT, gp::StringAlignmentNear,
-                 gp::StringAlignmentCenter, false, true);
+                 gp::StringAlignmentCenter, false);
             text(gr,
-                 presets::load(app.package).enabled ? i18n::text(L"CUSTOM PRESET")
-                 : app.game                         ? i18n::text(L"GAME")
-                                                    : i18n::text(L"ANDROID APP"),
+                 presets::load(app.package).enabled ? L"CUSTOM PRESET"
+                 : app.game                         ? L"GAME"
+                                                    : L"ANDROID APP",
                  gp::RectF(cx + dp(14), cy + dp(87), cw - dp(28), dp(16)), *g.fTiny, C_FAINT);
             float half = (cw - dp(32)) / 2;
-            button(gr, gp::RectF(cx + dp(12), cy + dp(112), half, dp(28)), app.game ? i18n::text(L"Play") : i18n::text(L"Open"),
+            button(gr, gp::RectF(cx + dp(12), cy + dp(112), half, dp(28)), app.game ? L"Play" : L"Open",
                    Btn::Primary, idle() && !g.busy, [app] { launchGame(app.component); });
-            button(gr, gp::RectF(cx + dp(20) + half, cy + dp(112), half, dp(28)), i18n::text(L"Controls"), Btn::Secondary,
+            button(gr, gp::RectF(cx + dp(20) + half, cy + dp(112), half, dp(28)), L"Controls", Btn::Secondary,
                    idle() && !g.busy, [app] {
                        g.page = CONTROLS;
                        ShowWindow(g.searchEdit, SW_HIDE);
@@ -1811,12 +1777,12 @@ void drawLibrary(gp::Graphics &gr) {
                    });
         }
         text(gr,
-             std::to_wstring(apps.size()) + i18n::text(L" apps  ·  ") + std::to_wstring(g.libraryPage + 1) + L" / " +
+             std::to_wstring(apps.size()) + L" apps  ·  " + std::to_wstring(g.libraryPage + 1) + L" / " +
                  std::to_wstring(pages),
              gp::RectF(x, dp(548), w - dp(160), dp(30)), *g.fSmall, C_DIM);
-        button(gr, gp::RectF(x + w - dp(150), dp(548), dp(68), dp(30)), i18n::text(L"Previous"), Btn::Secondary, g.libraryPage > 0,
+        button(gr, gp::RectF(x + w - dp(150), dp(548), dp(68), dp(30)), L"Previous", Btn::Secondary, g.libraryPage > 0,
                [] { --g.libraryPage; });
-        button(gr, gp::RectF(x + w - dp(72), dp(548), dp(72), dp(30)), i18n::text(L"Next"), Btn::Secondary, g.libraryPage + 1 < pages,
+        button(gr, gp::RectF(x + w - dp(72), dp(548), dp(72), dp(30)), L"Next", Btn::Secondary, g.libraryPage + 1 < pages,
                [] { ++g.libraryPage; });
     }
 }
@@ -1838,31 +1804,31 @@ std::wstring controlsFile(bool save, const std::wstring &package) {
 void drawControls(gp::Graphics &gr) {
     if (g.controlsTab) {
         const float x = X0(), w = CW();
-        pageHeader(gr, i18n::text(L"Velox Share"), i18n::text(L"Bring your setup. Leave personal data behind."), 155);
-        button(gr, gp::RectF(x + w - dp(143), dp(29), dp(143), dp(34)), i18n::text(L"Back to controls"), Btn::Secondary, !g.busy,
+        pageHeader(gr, L"Velox Share", L"Bring your setup. Leave personal data behind.", 155);
+        button(gr, gp::RectF(x + w - dp(143), dp(29), dp(143), dp(34)), L"Back to controls", Btn::Secondary, !g.busy,
                [] { g.controlsTab = 0; });
         auto profile = playtools::profile();
         card(gr, gp::RectF(x, dp(96), w, dp(116)));
-        text(gr, i18n::text(L"One game. Both orientations. Your way to play."), gp::RectF(x + dp(18), dp(110), w - dp(36), dp(30)), *g.fBig,
+        text(gr, L"One game. Both orientations. Your way to play.", gp::RectF(x + dp(18), dp(110), w - dp(36), dp(30)), *g.fBig,
              C_TEXT);
         text(gr,
-             i18n::text(L"Export keyboard/mouse bindings, controller preferences and the saved per-game preset in a readable Velox "
-                        L"controls file. Accounts, saves and controller device IDs stay private."),
+             L"Export keyboard/mouse bindings, controller preferences and the saved per-game preset in a readable Velox "
+                        L"controls file. Accounts, saves and controller device IDs stay private.",
              gp::RectF(x + dp(18), dp(150), w - dp(36), dp(52)), *g.fSmall, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
         card(gr, gp::RectF(x, dp(230), w, dp(91)));
-        text(gr, profile.package.empty() ? i18n::text(L"Choose a game from Library") : profile.package,
+        text(gr, profile.package.empty() ? L"Choose a game from Library" : profile.package,
              gp::RectF(x + dp(18), dp(241), w - dp(36), dp(26)), *g.fBold, C_TEXT);
-        text(gr, i18n::text(L"Saved portrait and landscape profiles are included."), gp::RectF(x + dp(18), dp(281), w - dp(36), dp(24)),
+        text(gr, L"Saved portrait and landscape profiles are included.", gp::RectF(x + dp(18), dp(281), w - dp(36), dp(24)),
              *g.fSmall, C_DIM);
         float half = (w - dp(12)) / 2;
-        button(gr, gp::RectF(x, dp(340), half, dp(42)), i18n::text(L"Export game setup"), Btn::Primary,
+        button(gr, gp::RectF(x, dp(340), half, dp(42)), L"Export game setup", Btn::Primary,
                !g.busy && !profile.package.empty() && !playtools::editing(), [profile] {
                    auto file = controlsFile(true, profile.package);
                    if (!file.empty())
                        tool([profile, file] { playtools::exportLayout(profile.package, file, reporter()); });
                });
         button(
-            gr, gp::RectF(x + half + dp(12), dp(340), half, dp(42)), i18n::text(L"Import game setup"), Btn::Secondary,
+            gr, gp::RectF(x + half + dp(12), dp(340), half, dp(42)), L"Import game setup", Btn::Secondary,
             !g.busy && !playtools::editing(), [] {
                 auto file = controlsFile(false, L"");
                 if (file.empty())
@@ -1873,25 +1839,24 @@ void drawControls(gp::Graphics &gr) {
                     return;
                 }
                 studio::confirm(
-                    g.hwnd, i18n::text(L"Import this game setup?"),
+                    g.hwnd, L"Import this game setup?",
                     info.package + L"\n\n" + std::to_wstring(info.bindings) +
-                        i18n::text(L" bindings across portrait and landscape. This replaces this game's saved layouts and preset. Previous "
-                                   L"files are kept in layout-history; unavailable CPU and memory settings fall back to global settings."),
-                    i18n::text(L"Import setup"), [file, info](bool yes) {
+                        L" bindings across portrait and landscape. This replaces this game's saved layouts and preset. Previous "
+                                   L"files are kept in layout-history; unavailable CPU and memory settings fall back to global settings.",
+                    L"Import setup", [file, info](bool yes) {
                         if (yes)
                             tool([file, info] { playtools::importLayout(file, info.package, reporter()); });
                     });
             });
         text(gr,
-             i18n::text(L"Only the reviewed game's setup is imported. Open its preset to adjust resolution, FPS and hardware for this PC."),
+             L"Only the reviewed game's setup is imported. Open its preset to adjust resolution, FPS and hardware for this PC.",
              gp::RectF(x, dp(405), w, dp(64)), *g.fText, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
-        button(gr, gp::RectF(x, dp(493), w, dp(36)), i18n::text(L"Undo last setup import"), Btn::Secondary,
+        button(gr, gp::RectF(x, dp(493), w, dp(36)), L"Undo last setup import", Btn::Secondary,
                !g.busy && playtools::canUndoImport(), [] {
                    studio::confirm(
-                       g.hwnd, i18n::text(L"Restore previous game setup?"),
-                       i18n::text(
-                           L"The last imported game's previous layouts and preset become active again. Phone apps and saves stay intact."),
-                       i18n::text(L"Undo import"), [](bool yes) {
+                       g.hwnd, L"Restore previous game setup?",
+                       L"The last imported game's previous layouts and preset become active again. Phone apps and saves stay intact.",
+                       L"Undo import", [](bool yes) {
                            if (yes)
                                tool([] { playtools::undoImport(reporter()); });
                        });
@@ -1899,10 +1864,10 @@ void drawControls(gp::Graphics &gr) {
         return;
     }
     const float x = X0(), w = CW();
-    button(gr, gp::RectF(X0() + CW() - dp(143), dp(29), dp(143), dp(34)), i18n::text(L"Share game setup"), Btn::Secondary, !g.busy,
+    button(gr, gp::RectF(X0() + CW() - dp(143), dp(29), dp(143), dp(34)), L"Share game setup", Btn::Secondary, !g.busy,
            [] { g.controlsTab = 1; });
     auto profile = playtools::profile();
-    pageHeader(gr, i18n::text(L"Control Studio"), i18n::text(L"Built around the way you play."), 155);
+    pageHeader(gr, L"Control Studio", L"Built around the way you play.", 155);
     card(gr, gp::RectF(x, dp(96), w, dp(74)));
     text(gr, L"\xE765", gp::RectF(x + dp(14), dp(96), dp(42), dp(74)), *g.fIconBig, C_ACCENT, gp::StringAlignmentCenter);
     std::wstring name = profile.package;
@@ -1911,26 +1876,26 @@ void drawControls(gp::Graphics &gr) {
             name = a.label;
             break;
         }
-    text(gr, name.empty() ? i18n::text(L"Choose a game from Library") : name, gp::RectF(x + dp(72), dp(107), w - dp(90), dp(26)), *g.fBig,
+    text(gr, name.empty() ? L"Choose a game from Library" : name, gp::RectF(x + dp(72), dp(107), w - dp(90), dp(26)), *g.fBig,
          C_TEXT);
     text(gr,
-         profile.package.empty() ? i18n::text(L"Each game gets its own saved control layout.")
-         : profile.landscape     ? i18n::text(L"Landscape profile · saved automatically")
-                                 : i18n::text(L"Portrait profile · saved automatically"),
+         profile.package.empty() ? L"Each game gets its own saved control layout."
+         : profile.landscape     ? L"Landscape profile · saved automatically"
+                                 : L"Portrait profile · saved automatically",
          gp::RectF(x + dp(72), dp(137), w - dp(90), dp(20)), *g.fSmall, C_DIM);
     bool can = running() && !profile.package.empty() && profile.package != L"app.velox.home";
     toggle(
-        gr, gp::RectF(x, dp(182), w, dp(56)), i18n::text(L"Keyboard and mouse mapping"),
-        i18n::text(L"Only active while the phone has focus. Esc always releases mouse aim."), profile.enabled, can,
+        gr, gp::RectF(x, dp(182), w, dp(56)), L"Keyboard and mouse mapping",
+        L"Only active while the phone has focus. Esc always releases mouse aim.", profile.enabled, can,
         [] { playtools::enabled(!playtools::profile().enabled); }, L"\xE7FC");
     button(gr, gp::RectF(x, dp(252), dp(200), dp(40)),
-           playtools::editing() ? i18n::text(L"Editing on phone…") : i18n::text(L"Edit on phone"), Btn::Primary, can,
+           playtools::editing() ? L"Editing on phone…" : L"Edit on phone", Btn::Primary, can,
            [] { playtools::edit(); });
-    button(gr, gp::RectF(x + dp(212), dp(252), dp(170), dp(40)), i18n::text(L"Choose a game"), Btn::Secondary, true, [] {
+    button(gr, gp::RectF(x + dp(212), dp(252), dp(170), dp(40)), L"Choose a game", Btn::Secondary, true, [] {
         g.page = LIBRARY;
         ShowWindow(g.searchEdit, SW_SHOW);
     });
-    button(gr, gp::RectF(x + dp(394), dp(252), w - dp(394), dp(40)), i18n::text(L"Controller Studio"), Btn::Secondary,
+    button(gr, gp::RectF(x + dp(394), dp(252), w - dp(394), dp(40)), L"Controller Studio", Btn::Secondary,
            !profile.package.empty() && !g.busy, [profile] {
                experience::AppInfo app;
                app.package = profile.package;
@@ -1942,36 +1907,35 @@ void drawControls(gp::Graphics &gr) {
                    }
                studio::controller(g.hwnd, app);
            });
-    text(gr, std::to_wstring(profile.bindings.size()) + i18n::text(L" bindings  ·  ") + playtools::status(),
+    text(gr, std::to_wstring(profile.bindings.size()) + L" bindings  ·  " + playtools::status(),
          gp::RectF(x, dp(304), w, dp(24)), *g.fSmall, C_DIM);
     card(gr, gp::RectF(x, dp(344), w, dp(130)));
-    text(gr, i18n::text(L"Keyboard  ·  Mouse  ·  Controller  ·  Your layout"), gp::RectF(x + dp(18), dp(355), w - dp(36), dp(26)), *g.fBold,
+    text(gr, L"Keyboard  ·  Mouse  ·  Controller  ·  Your layout", gp::RectF(x + dp(18), dp(355), w - dp(36), dp(26)), *g.fBold,
          C_TEXT);
     text(gr,
-         i18n::text(
-             L"Click the phone to place a binding, then press a key. Drag it to move it.\nRight-click for joystick, swipe and mouse aim "
-             L"options, including controller sticks and buttons.\nF8 locks mouse aim; Esc releases it. F10 closes the editor."),
+         L"Click the phone to place a binding, then press a key. Drag it to move it.\nRight-click for joystick, swipe and mouse aim "
+             L"options, including controller sticks and buttons.\nF8 locks mouse aim; Esc releases it. F10 closes the editor.",
          gp::RectF(x + dp(18), dp(389), w - dp(36), dp(72)), *g.fText, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentCenter, true);
-    toggle(gr, gp::RectF(x, dp(488), w, dp(48)), i18n::text(L"Velox side toolbar"),
-           i18n::text(L"Right-click it to dock, collapse or reorder its buttons."), playtools::toolbarVisible(), true,
+    toggle(gr, gp::RectF(x, dp(488), w, dp(48)), L"Velox side toolbar",
+           L"Right-click it to dock, collapse or reorder its buttons.", playtools::toolbarVisible(), true,
            [] { playtools::toolbarVisible(!playtools::toolbarVisible()); });
     float bw = (w - dp(16)) / 3;
     button(gr, gp::RectF(x, dp(550), bw, dp(36)), L"Velox Home", Btn::Secondary, running() && !g.busy,
            [] { tool([] { experience::openHome(reporter()); }); });
-    button(gr, gp::RectF(x + bw + dp(8), dp(550), bw, dp(36)), i18n::text(L"Use as default Home"), Btn::Secondary, running() && !g.busy,
+    button(gr, gp::RectF(x + bw + dp(8), dp(550), bw, dp(36)), L"Use as default Home", Btn::Secondary, running() && !g.busy,
            [] { tool([] { experience::openHome(reporter(), true); }); });
-    button(gr, gp::RectF(x + 2 * (bw + dp(8)), dp(550), bw, dp(36)), i18n::text(L"Velox Settings"), Btn::Secondary, running() && !g.busy,
+    button(gr, gp::RectF(x + 2 * (bw + dp(8)), dp(550), bw, dp(36)), L"Velox Settings", Btn::Secondary, running() && !g.busy,
            [] { tool([] { experience::openSettings(reporter()); }); });
 }
 
 void drawScaling(gp::Graphics &gr) {
     const float x = X0(), w = CW();
-    pageHeader(gr, i18n::text(L"Window scaling"), i18n::text(L"A comfortable fit on every display."), 116);
-    button(gr, gp::RectF(x + w - dp(104), dp(28), dp(104), dp(34)), i18n::text(L"Back"), Btn::Secondary, true,
+    pageHeader(gr, L"Window scaling", L"A comfortable fit on every display.", 116);
+    button(gr, gp::RectF(x + w - dp(104), dp(28), dp(104), dp(34)), L"Back", Btn::Secondary, true,
            [] { g.displayScaling = false; });
     card(gr, gp::RectF(x, dp(96), w, dp(94)));
     auto screen = scaling::desktop(g.hwnd);
-    text(gr, i18n::text(L"THIS DISPLAY"), gp::RectF(x + dp(18), dp(109), w - dp(36), dp(20)), *g.fSmallBold, C_FAINT);
+    text(gr, L"THIS DISPLAY", gp::RectF(x + dp(18), dp(109), w - dp(36), dp(20)), *g.fSmallBold, C_FAINT);
     std::wstring monitor = std::to_wstring(host().monitorW) + L" × " + std::to_wstring(host().monitorH) + L"  ·  Windows " +
                            std::to_wstring(MulDiv(screen.dpi, 100, 96)) + L"%";
     text(gr, monitor, gp::RectF(x + dp(18), dp(139), w - dp(36), dp(26)), *g.fH2, C_TEXT);
@@ -1983,7 +1947,7 @@ void drawScaling(gp::Graphics &gr) {
         for (size_t i = 0; i < values.size(); ++i) {
             int value = values[i];
             button(gr, gp::RectF(x + i * (width + gap), dp(y + 25), width, dp(38)),
-                   value ? std::to_wstring(value) + L"%" : i18n::text(L"Auto"), value == selected ? Btn::Primary : Btn::Secondary, true,
+                   value ? std::to_wstring(value) + L"%" : L"Auto", value == selected ? Btn::Primary : Btn::Secondary, true,
                    [value, phoneWindow] {
                        if (phoneWindow)
                            g.set.phonePercent = value;
@@ -1994,29 +1958,29 @@ void drawScaling(gp::Graphics &gr) {
                    });
         }
     };
-    choices(212, i18n::text(L"VELOX INTERFACE"), g.set.uiPercent, {0, 75, 100, 125, 150, 175, 200, 250, 300}, false);
+    choices(212, L"VELOX INTERFACE", g.set.uiPercent, {0, 75, 100, 125, 150, 175, 200, 250, 300}, false);
     text(gr,
-         i18n::text(L"Applied: ") + std::to_wstring(int(std::lround(g.s * 100))) + L"%" + (g.set.uiPercent ? L"" : i18n::text(L" · Auto")),
+         L"Applied: " + std::to_wstring(int(std::lround(g.s * 100))) + L"%" + (g.set.uiPercent ? L"" : L" · Auto"),
          gp::RectF(x, dp(284), w, dp(22)), *g.fBold, C_TEXT);
-    text(gr, i18n::text(L"Auto balances Windows scaling and desktop space. Text and controls redraw at the chosen size."),
+    text(gr, L"Auto balances Windows scaling and desktop space. Text and controls redraw at the chosen size.",
          gp::RectF(x, dp(313), w, dp(42)), *g.fSmall, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
-    choices(380, i18n::text(L"PHONE WINDOW"), g.set.phonePercent, {0, 25, 33, 40, 50, 67, 75, 100}, true);
+    choices(380, L"PHONE WINDOW", g.set.phonePercent, {0, 25, 33, 40, 50, 67, 75, 100}, true);
     int phoneSize = playtools::windowPercent();
-    text(gr, phoneSize ? i18n::text(L"Applied: ") + std::to_wstring(phoneSize) + L"%" : i18n::text(L"Applies when the phone opens."),
+    text(gr, phoneSize ? L"Applied: " + std::to_wstring(phoneSize) + L"%" : L"Applies when the phone opens.",
          gp::RectF(x, dp(452), w, dp(22)), *g.fBold, C_TEXT);
     text(gr,
-         i18n::text(L"Auto fits the phone and toolbar after rotation or a monitor change. Percentages use Android's render resolution."),
+         L"Auto fits the phone and toolbar after rotation or a monitor change. Percentages use Android's render resolution.",
          gp::RectF(x, dp(481), w, dp(46)), *g.fSmall, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
-    text(gr, i18n::text(L"Oversized choices fit safely within the desktop. Android resolution and game quality stay separate."),
+    text(gr, L"Oversized choices fit safely within the desktop. Android resolution and game quality stay separate.",
          gp::RectF(x, dp(552), w, dp(44)), *g.fSmall, C_FAINT, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
 }
 
 void drawDisplay(gp::Graphics &gr) {
     const float x = X0(), w = CW();
-    pageHeader(gr, i18n::text(L"Display"), i18n::text(L"Screen, rotation and Android navigation."), 168);
-    button(gr, gp::RectF(x + w - dp(156), dp(28), dp(156), dp(34)), i18n::text(L"Window scaling"), Btn::Secondary, true,
+    pageHeader(gr, L"Display", L"Screen, rotation and Android navigation.", 168);
+    button(gr, gp::RectF(x + w - dp(156), dp(28), dp(156), dp(34)), L"Window scaling", Btn::Secondary, true,
            [] { g.displayScaling = true; });
-    label(gr, i18n::text(L"RESOLUTION"), x, dp(96), w);
+    label(gr, L"RESOLUTION", x, dp(96), w);
     float cw = (w - dp(16)) / 3, ch = dp(64);
     for (size_t i = 0; i < displays().size(); i++) {
         const Display &d = displays()[i];
@@ -2042,16 +2006,16 @@ void drawDisplay(gp::Graphics &gr) {
         text(gr, d.detail, gp::RectF(tx, c.Y + dp(33), c.GetRight() - tx - dp(8), dp(18)), *g.fSmall, sel ? 0xFFE6E2FF : C_DIM);
     }
     float y = dp(118) + 2 * (ch + dp(8)) + dp(14);
-    label(gr, i18n::text(L"REFRESH RATE"), x, y, w);
+    label(gr, L"REFRESH RATE", x, y, w);
     // Measured on Subway Surfers: Android paces games at whole fractions of the display rate, so
     // its 30 FPS ran at 24 FPS at 144 Hz (and Quad HD+ at 144 Hz kept about five CPU cores busy),
     // while 60 and 120 Hz held 30 FPS at any resolution.
-    std::wstring rateNote = i18n::text(L"Your monitor: ") + std::to_wstring(host().monitorHz) + L" Hz";
+    std::wstring rateNote = L"Your monitor: " + std::to_wstring(host().monitorHz) + L" Hz";
     bool rateWarning = true;
     if (g.set.rate == 144)
-        rateNote = i18n::text(L"144 Hz cuts most games to 24 or 48 FPS  ·  use 60 or 120 Hz");
+        rateNote = L"144 Hz cuts most games to 24 or 48 FPS  ·  use 60 or 120 Hz";
     else if (g.set.rate == 90)
-        rateNote = i18n::text(L"90 Hz cuts 60 FPS games to 45 FPS  ·  use 60 or 120 Hz");
+        rateNote = L"90 Hz cuts 60 FPS games to 45 FPS  ·  use 60 or 120 Hz";
     else
         rateWarning = false;
     text(gr, rateNote, gp::RectF(x + dp(130), y, w - dp(130), dp(18)), *g.fSmall, rateWarning ? C_WARN : C_FAINT,
@@ -2071,8 +2035,8 @@ void drawDisplay(gp::Graphics &gr) {
         });
     y += dp(80);
     toggle(
-        gr, gp::RectF(x, y, w, dp(56)), i18n::text(L"Device frame"),
-        i18n::text(L"A sleek phone body around the screen instead of a plain window."), g.set.frame, true,
+        gr, gp::RectF(x, y, w, dp(56)), L"Device frame",
+        L"A sleek phone body around the screen instead of a plain window.", g.set.frame, true,
         [] {
             g.set.frame = !g.set.frame;
             save();
@@ -2080,8 +2044,8 @@ void drawDisplay(gp::Graphics &gr) {
         L"\xE8EA");
     y += dp(64);
     toggle(
-        gr, gp::RectF(x, y, w, dp(56)), i18n::text(L"Automatic rotation"),
-        i18n::text(L"The phone follows your game's portrait or landscape orientation."), g.set.autoRotate, true,
+        gr, gp::RectF(x, y, w, dp(56)), L"Automatic rotation",
+        L"The phone follows your game's portrait or landscape orientation.", g.set.autoRotate, true,
         [] {
             g.set.autoRotate = !g.set.autoRotate;
             setAutoRotation(g.set.autoRotate);
@@ -2091,10 +2055,10 @@ void drawDisplay(gp::Graphics &gr) {
         },
         L"\xE7AD");
     y += dp(64);
-    label(gr, i18n::text(L"ANDROID NAVIGATION"), x, y, w);
+    label(gr, L"ANDROID NAVIGATION", x, y, w);
     segments(
         gr, gp::RectF(x, y + dp(22), w, dp(36)),
-        {i18n::text(L"Back · Home · Recents"), i18n::text(L"Recents · Home · Back"), i18n::text(L"Gestures")},
+        {L"Back · Home · Recents", L"Recents · Home · Back", L"Gestures"},
         g.set.gestureNavigation ? 2
         : g.set.reverseButtons  ? 1
                                 : 0,
@@ -2112,24 +2076,24 @@ void drawDisplay(gp::Graphics &gr) {
         });
     y += dp(70);
     if (needsRestart()) {
-        button(gr, gp::RectF(x, y, dp(220), dp(38)), i18n::text(L"Restart to apply"), Btn::Primary, idle(), restartToApply, L"\xE72C");
+        button(gr, gp::RectF(x, y, dp(220), dp(38)), L"Restart to apply", Btn::Primary, idle(), restartToApply, L"\xE72C");
     }
 }
 
 void drawBackgroundPolicy(gp::Graphics &gr) {
     const float x = X0(), w = CW();
-    pageHeader(gr, i18n::text(L"Velox Focus"), i18n::text(L"Give your active game room to breathe."));
-    button(gr, gp::RectF(x + w - dp(143), dp(29), dp(143), dp(34)), i18n::text(L"Performance"), Btn::Secondary, !g.busy,
+    pageHeader(gr, L"Velox Focus", L"Give your active game room to breathe.");
+    button(gr, gp::RectF(x + w - dp(143), dp(29), dp(143), dp(34)), L"Performance", Btn::Secondary, !g.busy,
            [] { g.performanceBackground = false; });
     card(gr, gp::RectF(x, dp(96), w, dp(124)));
-    text(gr, i18n::text(L"Lighter in the background"), gp::RectF(x + dp(18), dp(111), w - dp(36), dp(31)), *g.fH2, C_TEXT);
+    text(gr, L"Lighter in the background", gp::RectF(x + dp(18), dp(111), w - dp(36), dp(31)), *g.fH2, C_TEXT);
     text(gr,
-         i18n::text(L"When another app or phone has focus, Velox can lower this phone's Android display rate and mute its Windows audio "
-                    L"session. Your normal frame rate and previous mute state return when you come back."),
+         L"When another app or phone has focus, Velox can lower this phone's Android display rate and mute its Windows audio "
+                    L"session. Your normal frame rate and previous mute state return when you come back.",
          gp::RectF(x + dp(18), dp(155), w - dp(36), dp(55)), *g.fSmall, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
-    label(gr, i18n::text(L"BACKGROUND DISPLAY LIMIT"), x, dp(243), w);
+    label(gr, L"BACKGROUND DISPLAY LIMIT", x, dp(243), w);
     segments(
-        gr, gp::RectF(x, dp(269), w, dp(40)), {i18n::text(L"Keep normal FPS"), L"15 FPS", L"30 FPS", L"60 FPS"},
+        gr, gp::RectF(x, dp(269), w, dp(40)), {L"Keep normal FPS", L"15 FPS", L"30 FPS", L"60 FPS"},
         g.set.backgroundRate == 15   ? 1
         : g.set.backgroundRate == 30 ? 2
         : g.set.backgroundRate == 60 ? 3
@@ -2140,14 +2104,14 @@ void drawBackgroundPolicy(gp::Graphics &gr) {
             g.set.backgroundRate = v[n];
             save();
         });
-    toggle(gr, gp::RectF(x, dp(331), w, dp(68)), i18n::text(L"Mute this phone in the background"),
-           i18n::text(L"Other Windows apps and Android volume stay independent."), g.set.backgroundMute, !g.busy, [] {
+    toggle(gr, gp::RectF(x, dp(331), w, dp(68)), L"Mute this phone in the background",
+           L"Other Windows apps and Android volume stay independent.", g.set.backgroundMute, !g.busy, [] {
                g.set.backgroundMute = !g.set.backgroundMute;
                save();
            });
     text(gr,
-         i18n::text(L"The display limit is an Android preference; individual games may manage rendering differently. Keep the limit off "
-                    L"for games that need continuous background play. These settings apply while this phone's controls are open."),
+         L"The display limit is an Android preference; individual games may manage rendering differently. Keep the limit off "
+                    L"for games that need continuous background play. These settings apply while this phone's controls are open.",
          gp::RectF(x, dp(425), w, dp(92)), *g.fText, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
 }
 void drawPerformance(gp::Graphics &gr) {
@@ -2156,16 +2120,16 @@ void drawPerformance(gp::Graphics &gr) {
         return;
     }
     const float x = X0(), w = CW();
-    pageHeader(gr, i18n::text(L"Performance"), i18n::text(L"How much of this PC the phone may use."), 155);
+    pageHeader(gr, L"Performance", L"How much of this PC the phone may use.", 155);
     float y = dp(96);
-    button(gr, gp::RectF(X0() + CW() - dp(143), dp(29), dp(143), dp(34)), i18n::text(L"Background mode"), Btn::Secondary, !g.busy,
+    button(gr, gp::RectF(X0() + CW() - dp(143), dp(29), dp(143), dp(34)), L"Background mode", Btn::Secondary, !g.busy,
            [] { g.performanceBackground = true; });
     card(gr, gp::RectF(x, y, w, dp(110)));
     text(gr, L"\xE9F5", gp::RectF(x + dp(14), y, dp(24), dp(44)), *g.fIconBig, C_ACCENT, gp::StringAlignmentCenter);
-    text(gr, i18n::text(L"Detected on this PC"), gp::RectF(x + dp(48), y + dp(14), w - dp(230), dp(20)), *g.fBold, C_TEXT);
+    text(gr, L"Detected on this PC", gp::RectF(x + dp(48), y + dp(14), w - dp(230), dp(20)), *g.fBold, C_TEXT);
     text(gr, hostSummary(), gp::RectF(x + dp(18), y + dp(58), w - dp(36), dp(40)), *g.fSmall, C_DIM,
          gp::StringAlignmentNear, gp::StringAlignmentNear, true);
-    button(gr, gp::RectF(x + w - dp(176), y + dp(14), dp(160), dp(34)), i18n::text(L"Use recommended"), Btn::Secondary, !g.busy, [] {
+    button(gr, gp::RectF(x + w - dp(176), y + dp(14), dp(160), dp(34)), L"Use recommended", Btn::Secondary, !g.busy, [] {
         refreshHost(g.hwnd);
         Settings r = recommended();
         Settings &s = g.set;
@@ -2177,20 +2141,20 @@ void drawPerformance(gp::Graphics &gr) {
         s.boost = r.boost;
         s.snappy = r.snappy;
         save();
-        say(i18n::text(L"Recommended settings for this PC are set."));
+        say(L"Recommended settings for this PC are set.");
     });
     y += dp(126);
 
-    label(gr, i18n::text(L"VIRTUAL CPU CORES"), x, y, w);
+    label(gr, L"VIRTUAL CPU CORES", x, y, w);
     text(gr,
          L"Auto: " + std::to_wstring(coresFor(Settings{})) +
-             (cpuLimit() < std::min(host().threads, MAX_CPU_CORES) ? i18n::text(L" · Android limit: ") + std::to_wstring(cpuLimit()) : L""),
+             (cpuLimit() < std::min(host().threads, MAX_CPU_CORES) ? L" · Android limit: " + std::to_wstring(cpuLimit()) : L""),
          gp::RectF(x, y, w, dp(18)), *g.fSmall, C_DIM, gp::StringAlignmentFar);
     std::vector<std::wstring> cl;
     int csel = 0;
     for (size_t i = 0; i < coreChoices().size(); i++) {
         int c = coreChoices()[i];
-        cl.push_back(c == 0 ? i18n::text(L"Auto") : std::to_wstring(c));
+        cl.push_back(c == 0 ? L"Auto" : std::to_wstring(c));
         if (c == (g.set.cores == 0 ? 0 : coresFor(g.set)))
             csel = static_cast<int>(i);
     }
@@ -2201,14 +2165,14 @@ void drawPerformance(gp::Graphics &gr) {
             save();
         });
     y += dp(76);
-    label(gr, i18n::text(L"MEMORY (GB)"), x, y, w);
-    text(gr, L"Auto: " + memoryLabel(memoryFor(Settings{})) + i18n::text(L" GB · Windows memory reserved"),
+    label(gr, L"MEMORY (GB)", x, y, w);
+    text(gr, L"Auto: " + memoryLabel(memoryFor(Settings{})) + L" GB · Windows memory reserved",
          gp::RectF(x + dp(130), y, w - dp(130), dp(18)), *g.fSmall, C_DIM);
     std::vector<std::wstring> ml;
     int msel = 0;
     for (size_t i = 0; i < memoryChoices().size(); i++) {
         int m = memoryChoices()[i];
-        ml.push_back(m == 0 ? i18n::text(L"Auto") : memoryLabel(m));
+        ml.push_back(m == 0 ? L"Auto" : memoryLabel(m));
         if (m == (g.set.memory == 0 ? 0 : memoryFor(g.set)))
             msel = static_cast<int>(i);
     }
@@ -2219,10 +2183,10 @@ void drawPerformance(gp::Graphics &gr) {
             save();
         });
     y += dp(76);
-    label(gr, i18n::text(L"GRAPHICS"), x, y, w);
+    label(gr, L"GRAPHICS", x, y, w);
     std::wstring gpuName = host().gpu.empty() ? L"GPU" : host().gpu;
     segments(
-        gr, gp::RectF(x, y + dp(22), w, dp(38)), {i18n::text(L"Auto"), L"GPU  ·  " + gpuName, i18n::text(L"Software")},
+        gr, gp::RectF(x, y + dp(22), w, dp(38)), {L"Auto", L"GPU  ·  " + gpuName, L"Software"},
         (g.set.gpu == GPU_HOST && host().softwareGpu) ? GPU_SOFTWARE : g.set.gpu,
         [](int i) { return i != GPU_HOST || !host().softwareGpu; },
         [](int i) {
@@ -2231,13 +2195,13 @@ void drawPerformance(gp::Graphics &gr) {
         });
     y += dp(76);
     float half = (w - dp(10)) / 2;
-    toggle(gr, gp::RectF(x, y, half, dp(56)), i18n::text(L"Performance boost"), i18n::text(L"Phone gets priority on this PC"), g.set.boost,
+    toggle(gr, gp::RectF(x, y, half, dp(56)), L"Performance boost", L"Phone gets priority on this PC", g.set.boost,
            true, [] {
                g.set.boost = !g.set.boost;
                save();
                applyLiveAsync();
            });
-    toggle(gr, gp::RectF(x + half + dp(10), y, half, dp(56)), i18n::text(L"Snappy animations"), i18n::text(L"Faster screen transitions"),
+    toggle(gr, gp::RectF(x + half + dp(10), y, half, dp(56)), L"Snappy animations", L"Faster screen transitions",
            g.set.snappy, true, [] {
                g.set.snappy = !g.set.snappy;
                save();
@@ -2245,8 +2209,8 @@ void drawPerformance(gp::Graphics &gr) {
            });
     y += dp(64);
     toggle(
-        gr, gp::RectF(x, y, w, dp(56)), i18n::text(L"Instant start"),
-        i18n::text(L"Resume where you left off. Boots normally after Vulkan games."), g.set.quickBoot, true,
+        gr, gp::RectF(x, y, w, dp(56)), L"Instant start",
+        L"Resume where you left off. Boots normally after Vulkan games.", g.set.quickBoot, true,
         [] {
             g.set.quickBoot = !g.set.quickBoot;
             save();
@@ -2338,9 +2302,9 @@ std::vector<std::wstring> pickImages() {
 
 void drawLook(gp::Graphics &gr) {
     const float x = X0(), w = CW();
-    pageHeader(gr, i18n::text(L"Look"), i18n::text(L"Mouse cursor, wallpapers and the boot screen."));
+    pageHeader(gr, L"Look", L"Mouse cursor, wallpapers and the boot screen.");
     float y = dp(96);
-    label(gr, i18n::text(L"CURSOR OVER THE PHONE"), x, y, w);
+    label(gr, L"CURSOR OVER THE PHONE", x, y, w);
     const int perRow = 5;
     float tw = (w - dp(8) * (perRow - 1)) / perRow, th = dp(58);
     for (size_t i = 0; i < art::cursorNames().size(); i++) {
@@ -2363,7 +2327,7 @@ void drawLook(gp::Graphics &gr) {
     y += dp(22) + 2 * (th + dp(8)) + dp(8);
 
     // Wallpapers, five at a time: built-in designs, your packs, then a tile to add pictures.
-    label(gr, i18n::text(L"WALLPAPERS"), x, y, w);
+    label(gr, L"WALLPAPERS", x, y, w);
     std::lock_guard<std::mutex> wallLock(g.lock);
     const int total = static_cast<int>(g.walls.size()) + 1, perPage = 5, pages = (total + perPage - 1) / perPage;
     g.wallPage = std::clamp(g.wallPage, 0, pages - 1);
@@ -2372,7 +2336,7 @@ void drawLook(gp::Graphics &gr) {
     std::vector<std::wstring> brandLabels;
     for (auto *n : art::brandNames())
         brandLabels.push_back(n);
-    text(gr, i18n::text(L"Branding"), gp::RectF(x + w - dp(448), y - dp(7), dp(70), dp(28)), *g.fSmall, C_FAINT, gp::StringAlignmentFar);
+    text(gr, L"Branding", gp::RectF(x + w - dp(448), y - dp(7), dp(70), dp(28)), *g.fSmall, C_FAINT, gp::StringAlignmentFar);
     segments(
         gr, gp::RectF(x + w - dp(370), y - dp(7), dp(300), dp(28)), brandLabels, g.set.brand, [](int) { return true; },
         [](int i) {
@@ -2397,9 +2361,9 @@ void drawLook(gp::Graphics &gr) {
                 if (files.empty())
                     return;
                 int n = addWallpapers(files);
-                say(n ? i18n::text(L"Added ") + std::to_wstring(n) + (n == 1 ? i18n::text(L" picture") : i18n::text(L" pictures")) +
-                            i18n::text(L" to your wallpapers.")
-                      : i18n::text(L"Those pictures couldn't be added."),
+                say(n ? L"Added " + std::to_wstring(n) + (n == 1 ? L" picture" : L" pictures") +
+                            L" to your wallpapers."
+                      : L"Those pictures couldn't be added.",
                     n == 0);
                 loadWalls();
             });
@@ -2412,11 +2376,11 @@ void drawLook(gp::Graphics &gr) {
             gr.DrawPath(&dash, &p);
             text(gr, L"\xE710", gp::RectF(t.X, t.Y + t.Height / 2 - dp(46), t.Width, dp(28)), *g.fIconBig, C_TEXT,
                  gp::StringAlignmentCenter);
-            text(gr, i18n::text(L"PNG or JPG"), gp::RectF(t.X, t.Y + t.Height / 2 - dp(12), t.Width, dp(18)), *g.fSmall, C_FAINT,
+            text(gr, L"PNG or JPG", gp::RectF(t.X, t.Y + t.Height / 2 - dp(12), t.Width, dp(18)), *g.fSmall, C_FAINT,
                  gp::StringAlignmentCenter);
-            button(gr, gp::RectF(t.X + dp(10), t.GetBottom() - dp(38), t.Width - dp(20), dp(28)), i18n::text(L"Open folder"), Btn::Ghost,
+            button(gr, gp::RectF(t.X + dp(10), t.GetBottom() - dp(38), t.Width - dp(20), dp(28)), L"Open folder", Btn::Ghost,
                    true, [] { openFolder(wallpaperFolder()); });
-            text(gr, i18n::text(L"Add pictures…"), gp::RectF(t.X, t.GetBottom() + dp(4), t.Width, dp(18)), *g.fSmall, C_DIM,
+            text(gr, L"Add pictures…", gp::RectF(t.X, t.GetBottom() + dp(4), t.Width, dp(18)), *g.fSmall, C_DIM,
                  gp::StringAlignmentCenter);
             continue;
         }
@@ -2443,23 +2407,23 @@ void drawLook(gp::Graphics &gr) {
             gr.DrawPath(&ring, &p);
         }
         text(gr, wall.name, gp::RectF(t.X, t.GetBottom() + dp(4), t.Width, dp(18)), *g.fSmall, C_DIM, gp::StringAlignmentCenter,
-             gp::StringAlignmentCenter, false, true);
+             gp::StringAlignmentCenter, false);
     }
     y += dp(24) + wh + dp(30);
     // Boot screen: off, one of the styles, or a different one each start.
-    label(gr, i18n::text(L"BOOT SCREEN"), x, y, w);
+    label(gr, L"BOOT SCREEN", x, y, w);
     int bootSel = g.set.bootScreen ? g.set.bootStyle + 1 : 0;
     button(
-        gr, gp::RectF(x + w - dp(110), y - dp(7), dp(110), dp(28)), i18n::text(L"Preview"), Btn::Ghost, !overlay::bootScreenVisible(),
+        gr, gp::RectF(x + w - dp(110), y - dp(7), dp(110), dp(28)), L"Preview", Btn::Ghost, !overlay::bootScreenVisible(),
         [] {
             int st = g.set.bootStyle < 5 ? g.set.bootStyle : static_cast<int>(GetTickCount64() / 1000 % art::bootStyleNames().size());
             overlay::previewBootScreen(st);
         },
         L"\xE768");
-    std::vector<std::wstring> bootLabels = {i18n::text(L"Off")};
+    std::vector<std::wstring> bootLabels = {L"Off"};
     for (auto *n : art::bootStyleNames())
         bootLabels.push_back(n);
-    bootLabels.push_back(i18n::text(L"Random"));
+    bootLabels.push_back(L"Random");
     segments(
         gr, gp::RectF(x, y + dp(22), w, dp(36)), bootLabels, bootSel, [](int) { return true; },
         [](int i) {
@@ -2469,7 +2433,7 @@ void drawLook(gp::Graphics &gr) {
             save();
         });
     if (!running())
-        text(gr, i18n::text(L"Choose a wallpaper now. It will be applied when the phone starts."), gp::RectF(x, y + dp(66), w, dp(18)), *g.fSmall,
+        text(gr, L"Choose a wallpaper now. It will be applied when the phone starts.", gp::RectF(x, y + dp(66), w, dp(18)), *g.fSmall,
              C_FAINT);
 }
 
@@ -2523,11 +2487,10 @@ std::wstring fmt1(const wchar_t *f, double v) {
 
 void drawSystem(gp::Graphics &gr) {
     const float x = X0(), w = CW();
-    pageHeader(gr, i18n::text(L"System"), i18n::text(L"Live usage of this PC and your phone."));
-    languagePicker(gr);
+    pageHeader(gr, L"System", L"Live usage of this PC and your phone.");
     button(gr, gp::RectF(x, dp(560), (w - dp(10)) / 2, dp(30)),
-           i18n::text(g.systemSensors ? L"Usage overview" : L"Live sensors"), Btn::Secondary, true, [] { g.systemSensors = !g.systemSensors; });
-    button(gr, gp::RectF(x + (w + dp(10)) / 2, dp(560), (w - dp(10)) / 2, dp(30)), i18n::text(L"Window scaling"), Btn::Secondary, true,
+           (g.systemSensors ? L"Usage overview" : L"Live sensors"), Btn::Secondary, true, [] { g.systemSensors = !g.systemSensors; });
+    button(gr, gp::RectF(x + (w + dp(10)) / 2, dp(560), (w - dp(10)) / 2, dp(30)), L"Window scaling", Btn::Secondary, true,
            [] { g.displayScaling = true; });
     sysmon::Sample s = sysmon::latest();
     std::vector<sysmon::Sample> hist = sysmon::history();
@@ -2537,19 +2500,19 @@ void drawSystem(gp::Graphics &gr) {
         float vramPct = s.vramTotalGB > 0 && s.vramUsedGB >= 0 ? std::clamp(100.f * s.vramUsedGB / s.vramTotalGB, 0.f, 100.f) : -1;
         struct Metric { const wchar_t *name; std::wstring value, detail; };
         Metric metrics[] = {
-            {i18n::text(L"CPU temperature"), value(s.cpuTemperature, L"%.0f °C"), i18n::text(L"Hottest reported CPU sensor")},
-            {i18n::text(L"GPU temperature"), value(s.gpuTemperature, L"%.0f °C"), h.gpu},
-            {i18n::text(L"VRAM temperature"), value(s.vramTemperature, L"%.0f °C"), i18n::text(L"Memory sensor")},
-            {i18n::text(L"VRAM usage"), value(vramPct, L"%.0f%%"),
+            {L"CPU temperature", value(s.cpuTemperature, L"%.0f °C"), L"Hottest reported CPU sensor"},
+            {L"GPU temperature", value(s.gpuTemperature, L"%.0f °C"), h.gpu},
+            {L"VRAM temperature", value(s.vramTemperature, L"%.0f °C"), L"Memory sensor"},
+            {L"VRAM usage", value(vramPct, L"%.0f%%"),
              s.vramUsedGB >= 0 && s.vramTotalGB > 0 ? fmt1(L"%.1f", s.vramUsedGB) + L" / " + fmt1(L"%.1f GB", s.vramTotalGB) : L"–"},
-            {i18n::text(L"CPU clock"), value(s.cpuClockMHz / 1000.f, L"%.2f GHz"), i18n::text(L"Reported clock")},
-            {i18n::text(L"GPU clock"), value(s.gpuClockMHz, L"%.0f MHz"), i18n::text(L"Graphics clock")},
-            {i18n::text(L"CPU power"), value(s.cpuPowerW, L"%.0f W"), i18n::text(L"CPU package")},
-            {i18n::text(L"GPU power"), value(s.gpuPowerW, L"%.0f W"), i18n::text(L"Reported board power")},
-            {i18n::text(L"GPU fan speed"), value(s.gpuFanPercent, L"%.0f%%"), i18n::text(L"Reported fan speed")},
-            {i18n::text(L"CPU fan"), value(s.cpuFanRPM, L"%.0f RPM"), i18n::text(L"CPU-labelled fan")},
-            {i18n::text(L"GPU fan"), value(s.gpuFanRPM, L"%.0f RPM"), i18n::text(L"Reported fan speed")},
-            {i18n::text(L"Phone memory"), s.captured && running() ? value(s.phoneRamGB, L"%.1f GB") : L"–", i18n::text(L"Desktop working set")},
+            {L"CPU clock", value(s.cpuClockMHz / 1000.f, L"%.2f GHz"), L"Reported clock"},
+            {L"GPU clock", value(s.gpuClockMHz, L"%.0f MHz"), L"Graphics clock"},
+            {L"CPU power", value(s.cpuPowerW, L"%.0f W"), L"CPU package"},
+            {L"GPU power", value(s.gpuPowerW, L"%.0f W"), L"Reported board power"},
+            {L"GPU fan speed", value(s.gpuFanPercent, L"%.0f%%"), L"Reported fan speed"},
+            {L"CPU fan", value(s.cpuFanRPM, L"%.0f RPM"), L"CPU-labelled fan"},
+            {L"GPU fan", value(s.gpuFanRPM, L"%.0f RPM"), L"Reported fan speed"},
+            {L"Phone memory", s.captured && running() ? value(s.phoneRamGB, L"%.1f GB") : L"–", L"Desktop working set"},
         };
         const float gap = dp(8), width = (w - gap * 2) / 3;
         for (size_t i = 0; i < std::size(metrics); ++i) {
@@ -2559,28 +2522,28 @@ void drawSystem(gp::Graphics &gr) {
             text(gr, metrics[i].value, gp::RectF(cell.X + dp(12), cell.Y + dp(31), width - dp(24), dp(28)), *g.fBig, C_TEXT);
             text(gr, metrics[i].detail, gp::RectF(cell.X + dp(12), cell.Y + dp(65), width - dp(24), dp(16)), *g.fTiny, C_FAINT);
         }
-        text(gr, i18n::text(L"Unavailable sensors show –. CPU temperatures use an already running Libre Hardware Monitor or Open Hardware Monitor. Velox installs no sensor drivers."),
+        text(gr, L"Unavailable sensors show –. CPU temperatures use an already running Libre Hardware Monitor or Open Hardware Monitor. Velox installs no sensor drivers.",
              gp::RectF(x, dp(506), w, dp(40)), *g.fSmall, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
         return;
     }
     float y = dp(96), gw = (w - dp(16)) / 3, gh = dp(164);
     gauge(gr, gp::RectF(x, y, gw, gh), s.cpu, s.cpu >= 0 ? fmt1(L"%.0f%%", s.cpu) : L"–", L"CPU",
-          h.cpu.empty() ? i18n::text(L"Processor") : h.cpu);
+          h.cpu.empty() ? L"Processor" : h.cpu);
     std::wstring vram = s.vramUsedGB >= 0 && h.vramMB
-                            ? fmt1(L"%.1f", s.vramUsedGB) + i18n::text(L" of ") + fmt1(L"%.0f GB VRAM", h.vramMB / 1024.0)
+                            ? fmt1(L"%.1f", s.vramUsedGB) + L" of " + fmt1(L"%.0f GB VRAM", h.vramMB / 1024.0)
                             : h.gpu;
     gauge(gr, gp::RectF(x + gw + dp(8), y, gw, gh), s.gpu, s.gpu >= 0 ? fmt1(L"%.0f%%", s.gpu) : L"–", L"GPU", vram);
     float ramPct = s.ramTotalGB > 0 ? 100.f * s.ramUsedGB / s.ramTotalGB : -1;
-    gauge(gr, gp::RectF(x + 2 * (gw + dp(8)), y, gw, gh), ramPct, ramPct >= 0 ? fmt1(L"%.0f%%", ramPct) : L"–", i18n::text(L"MEMORY"),
-          s.ramTotalGB > 0 ? fmt1(L"%.1f", s.ramUsedGB) + i18n::text(L" of ") + fmt1(L"%.0f GB", s.ramTotalGB) : L"");
+    gauge(gr, gp::RectF(x + 2 * (gw + dp(8)), y, gw, gh), ramPct, ramPct >= 0 ? fmt1(L"%.0f%%", ramPct) : L"–", L"MEMORY",
+          s.ramTotalGB > 0 ? fmt1(L"%.1f", s.ramUsedGB) + L" of " + fmt1(L"%.0f GB", s.ramTotalGB) : L"");
     y += gh + dp(12);
 
     // The phone's own share.
     gp::RectF pc(x, y, w, dp(104));
     card(gr, pc);
     art::logo(gr, pc.X + dp(16), pc.Y + dp(16), dp(30));
-    text(gr, i18n::text(L"Phone"), gp::RectF(pc.X + dp(56), pc.Y + dp(14), dp(120), dp(20)), *g.fBold, C_TEXT);
-    text(gr, running() ? i18n::text(L"Running") : i18n::text(L"Off"), gp::RectF(pc.X + dp(56), pc.Y + dp(32), dp(120), dp(18)), *g.fSmall,
+    text(gr, L"Phone", gp::RectF(pc.X + dp(56), pc.Y + dp(14), dp(120), dp(20)), *g.fBold, C_TEXT);
+    text(gr, running() ? L"Running" : L"Off", gp::RectF(pc.X + dp(56), pc.Y + dp(32), dp(120), dp(18)), *g.fSmall,
          running() ? C_GOOD : C_FAINT);
     std::vector<float> pcpu, pgpu, pram, pfps;
     for (auto &e : hist) {
@@ -2603,9 +2566,9 @@ void drawSystem(gp::Graphics &gr) {
     Col cols[] = {
         {L"CPU", on && s.phoneCpu >= 0 ? fmt1(L"%.0f%%", s.phoneCpu) : L"–", &pcpu, 100},
         {L"GPU", on && s.phoneGpu >= 0 ? fmt1(L"%.0f%%", s.phoneGpu) : L"–", &pgpu, 100},
-        {i18n::text(L"MEMORY"), on ? fmt1(L"%.1f GB", s.phoneRamGB) : L"–", &pram,
+        {L"MEMORY", on ? fmt1(L"%.1f GB", s.phoneRamGB) : L"–", &pram,
          static_cast<float>(memoryMiB(phone::running)) / 1024.0f},
-        {i18n::text(L"SCREEN FPS"), on && !pfps.empty() ? fmt1(L"%.0f", pfps.back()) : L"–", &pfps,
+        {L"SCREEN FPS", on && !pfps.empty() ? fmt1(L"%.0f", pfps.back()) : L"–", &pfps,
          static_cast<float>(std::max(60, phone::running.rate))},
     };
     float cx0 = pc.X + dp(170), colW = (pc.GetRight() - dp(16) - cx0) / 4;
@@ -2622,15 +2585,15 @@ void drawSystem(gp::Graphics &gr) {
     auto activeGraphics = phone::graphics();
     const bool observedGraphics = on && activeGraphics.mode != GraphicsMode::Unknown;
     if (observedGraphics)
-        sp.gpu = effectiveRate(120) == 30 ? std::wstring(i18n::text(L"Software fallback")) + L" · 30 Hz" : activeGraphics.renderer;
+        sp.gpu = effectiveRate(120) == 30 ? std::wstring(L"Software fallback") + L" · 30 Hz" : activeGraphics.renderer;
     sp.display = std::to_wstring(h.monitorW) + L" × " + std::to_wstring(h.monitorH) + L"  ·  " + std::to_wstring(h.monitorHz) + L" Hz";
     gp::RectF sc(x, y, w, dp(560 - 96 - 164 - 12 - 116 - 8) - dp(2));
     card(gr, sc);
     std::pair<const wchar_t *, std::wstring> rows[] = {
-        {i18n::text(L"Processor"), sp.cpu}, {i18n::text(observedGraphics ? L"Android graphics" : L"Graphics"), sp.gpu},
-        {i18n::text(L"Memory"), sp.memory}, {i18n::text(L"Display"), sp.display},
-        {L"Windows", sp.windows},           {i18n::text(L"Virtualization"), sp.virtualization},
-        {L"Android", sp.android},           {i18n::text(L"Emulator"), sp.emulator},
+        {L"Processor", sp.cpu}, {(observedGraphics ? L"Android graphics" : L"Graphics"), sp.gpu},
+        {L"Memory", sp.memory}, {L"Display", sp.display},
+        {L"Windows", sp.windows},           {L"Virtualization", sp.virtualization},
+        {L"Android", sp.android},           {L"Emulator", sp.emulator},
     };
     float rowH = (sc.Height - dp(16)) / 4, colW2 = (sc.Width - dp(24)) / 2;
     for (int i = 0; i < 8; i++) {
@@ -2641,17 +2604,17 @@ void drawSystem(gp::Graphics &gr) {
 }
 void drawPhone(gp::Graphics &gr) {
     const float x = X0(), w = CW();
-    pageHeader(gr, i18n::text(L"Phone"), i18n::text(L"Root, phone number and testing helpers."), 252);
+    pageHeader(gr, L"Phone", L"Root, phone number and testing helpers.", 252);
     button(gr, gp::RectF(x + w - dp(240), dp(28), dp(108), dp(34)), L"Velox Home", Btn::Secondary, running() && !g.busy,
            [] { tool([] { experience::openHome(reporter()); }); });
-    button(gr, gp::RectF(x + w - dp(122), dp(28), dp(122), dp(34)), i18n::text(L"Velox Settings"), Btn::Secondary, running() && !g.busy,
+    button(gr, gp::RectF(x + w - dp(122), dp(28), dp(122), dp(34)), L"Velox Settings", Btn::Secondary, running() && !g.busy,
            [] { tool([] { experience::openSettings(reporter()); }); });
     float y = dp(96);
     bool ready = rootReady();
-    std::wstring rootSub = ready           ? i18n::text(L"Real root for testing. Banking apps and some games refuse rooted phones.")
-                           : rootOutdated() ? i18n::text(L"Android was updated. Set up root again so it matches the new Android build.")
-                           : g.set.root    ? i18n::text(L"Root image not found. Turn this off to start normally, or set up root again.")
-                                           : i18n::text(L"Not set up on this PC yet.");
+    std::wstring rootSub = ready           ? L"Real root for testing. Banking apps and some games refuse rooted phones."
+                           : rootOutdated() ? L"Android was updated. Set up root again so it matches the new Android build."
+                           : g.set.root    ? L"Root image not found. Turn this off to start normally, or set up root again."
+                                           : L"Not set up on this PC yet.";
     toggle(
         gr, gp::RectF(x, y, w, dp(56)), L"Root (Magisk)", rootSub, g.set.root, ready || g.set.root,
         [] {
@@ -2663,15 +2626,15 @@ void drawPhone(gp::Graphics &gr) {
     if (!ready) {
         bool can = running() && !phone::running.root && !g.busy;
         button(
-            gr, gp::RectF(x, y, dp(200), dp(38)), i18n::text(L"Set up root"), Btn::Primary, can,
+            gr, gp::RectF(x, y, dp(200), dp(38)), L"Set up root", Btn::Primary, can,
             [] { tool([] { setupRoot(reporter()); }); }, L"\xE7EF");
         text(gr,
-             running() ? i18n::text(L"Downloads Magisk v31.1 (10 MB, checked) and patches a copy of the phone's boot image.")
-                       : i18n::text(L"Start the phone first. This downloads Magisk v31.1 (10 MB) from GitHub."),
+             running() ? L"Downloads Magisk v31.1 (10 MB, checked) and patches a copy of the phone's boot image."
+                       : L"Start the phone first. This downloads Magisk v31.1 (10 MB) from GitHub.",
              gp::RectF(x + dp(214), y, w - dp(214), dp(38)), *g.fSmall, C_DIM);
         y += dp(52);
     }
-    label(gr, i18n::text(L"PHONE NUMBER"), x, y + dp(4), w);
+    label(gr, L"PHONE NUMBER", x, y + dp(4), w);
     card(gr, gp::RectF(x, y + dp(26), w, dp(42)));
     if (g.numberEdit) {
         placeField(g.numberEdit, static_cast<int>(x + dp(14)), static_cast<int>(y + dp(37)), static_cast<int>(w - dp(28)),
@@ -2679,8 +2642,8 @@ void drawPhone(gp::Graphics &gr) {
     }
     y += dp(84);
     toggle(
-        gr, gp::RectF(x, y, w, dp(56)), i18n::text(L"Show taps"),
-        i18n::text(L"Shows where you touch the screen, handy for recordings and tutorials."), g.set.showTouches, true,
+        gr, gp::RectF(x, y, w, dp(56)), L"Show taps",
+        L"Shows where you touch the screen, handy for recordings and tutorials.", g.set.showTouches, true,
         [] {
             g.set.showTouches = !g.set.showTouches;
             save();
@@ -2689,21 +2652,21 @@ void drawPhone(gp::Graphics &gr) {
         L"\xE7C9");
     y += dp(72);
     card(gr, gp::RectF(x, y, w, dp(96)));
-    text(gr, i18n::text(L"Phone files"), gp::RectF(x + dp(18), y + dp(12), w, dp(20)), *g.fBold, C_TEXT);
-    text(gr, paths().avdDir.empty() ? i18n::text(L"Not installed") : paths().avdDir, gp::RectF(x + dp(18), y + dp(34), w - dp(36), dp(18)),
+    text(gr, L"Phone files", gp::RectF(x + dp(18), y + dp(12), w, dp(20)), *g.fBold, C_TEXT);
+    text(gr, paths().avdDir.empty() ? L"Not installed" : paths().avdDir, gp::RectF(x + dp(18), y + dp(34), w - dp(36), dp(18)),
          *g.fSmall, C_DIM);
-    text(gr, L"Android: " + (paths().sdk.empty() ? std::wstring(i18n::text(L"not found")) : paths().sdk),
+    text(gr, L"Android: " + (paths().sdk.empty() ? std::wstring(L"not found") : paths().sdk),
          gp::RectF(x + dp(18), y + dp(52), w - dp(36), dp(18)), *g.fSmall, C_FAINT);
     if (!paths().avdDir.empty()) {
         button(
-            gr, gp::RectF(x + w - dp(150), y + dp(12), dp(134), dp(30)), i18n::text(L"Open folder"), Btn::Ghost, true,
+            gr, gp::RectF(x + w - dp(150), y + dp(12), dp(134), dp(30)), L"Open folder", Btn::Ghost, true,
             [] { openFolder(paths().avdDir); }, L"\xE8B7");
     }
     y += dp(108);
     if (instances::id().empty()) {
         toggle(
-            gr, gp::RectF(x, y, w, dp(56)), i18n::text(L"Start phone with Velox"),
-            i18n::text(L"Open your main phone automatically when Velox opens."), g.set.autoStart, true,
+            gr, gp::RectF(x, y, w, dp(56)), L"Start phone with Velox",
+            L"Open your main phone automatically when Velox opens.", g.set.autoStart, true,
             [] {
                 g.set.autoStart = !g.set.autoStart;
                 save();
@@ -2713,13 +2676,13 @@ void drawPhone(gp::Graphics &gr) {
     }
     if (!host().hypervisor) {
         card(gr, gp::RectF(x, y, w, dp(60)));
-        text(gr, i18n::text(L"Windows Hypervisor Platform is off, which the phone needs."), gp::RectF(x + dp(18), y, w - dp(200), dp(60)),
+        text(gr, L"Windows Hypervisor Platform is off, which the phone needs.", gp::RectF(x + dp(18), y, w - dp(200), dp(60)),
              *g.fText, C_WARN);
-        button(gr, gp::RectF(x + w - dp(170), y + dp(11), dp(154), dp(38)), i18n::text(L"Turn it on"), Btn::Primary, true, [] {
+        button(gr, gp::RectF(x + w - dp(170), y + dp(11), dp(154), dp(38)), L"Turn it on", Btn::Primary, true, [] {
             std::thread([] {
                 bool ok = setup::enableHypervisor();
-                say(ok ? i18n::text(L"Done. Restart the PC to finish turning it on.")
-                       : i18n::text(L"Windows couldn't turn it on (or the prompt was declined)."),
+                say(ok ? L"Done. Restart the PC to finish turning it on."
+                       : L"Windows couldn't turn it on (or the prompt was declined).",
                     !ok);
             }).detach();
         });
@@ -2741,14 +2704,14 @@ int androidUpdateState() {
 
 void drawUpdates(gp::Graphics &gr) {
     const float x = X0(), w = CW();
-    pageHeader(gr, i18n::text(L"Updates"), i18n::text(L"Velox keeps itself up to date."));
+    pageHeader(gr, L"Updates", L"Velox keeps itself up to date.");
     if (!instances::id().empty()) {
         card(gr, gp::RectF(x, dp(96), w, dp(165)));
-        text(gr, i18n::text(L"One Velox update for all your phones"), gp::RectF(x + dp(22), dp(113), w - dp(44), dp(32)), *g.fBig, C_TEXT);
+        text(gr, L"One Velox update for all your phones", gp::RectF(x + dp(22), dp(113), w - dp(44), dp(32)), *g.fBig, C_TEXT);
         text(gr,
-             i18n::text(L"Updates are managed from the main Velox window. Close the other phones' controls before installing an update."),
+             L"Updates are managed from the main Velox window. Close the other phones' controls before installing an update.",
              gp::RectF(x + dp(22), dp(155), w - dp(44), dp(50)), *g.fText, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentCenter, true);
-        button(gr, gp::RectF(x + dp(22), dp(215), dp(185), dp(32)), i18n::text(L"Open main Velox"), Btn::Primary, true,
+        button(gr, gp::RectF(x + dp(22), dp(215), dp(185), dp(32)), L"Open main Velox", Btn::Primary, true,
                [] { instances::command(L"", instances::Command::Open, reporter()); });
         return;
     }
@@ -2757,25 +2720,25 @@ void drawUpdates(gp::Graphics &gr) {
     art::logo(gr, x + dp(18), y + dp(18), dp(56));
     text(gr, L"Velox " GP_VERSION_WSTRING, gp::RectF(x + dp(90), y + dp(18), w - dp(300), dp(26)), *g.fH2, C_TEXT);
     int us = g.updateState;
-    std::wstring line = !update::configured() ? i18n::text(L"Updates aren't set up for this copy.")
-                        : us == 1             ? i18n::text(L"Checking for updates…")
-                        : us == 2             ? i18n::text(L"You have the latest version.")
-                        : us == 3             ? i18n::text(L"Version ") + g.updateVersion + i18n::text(L" is available.")
-                        : us == 4             ? i18n::text(L"Downloading ") + g.updateVersion + L"…  " +
+    std::wstring line = !update::configured() ? L"Updates aren't set up for this copy."
+                        : us == 1             ? L"Checking for updates…"
+                        : us == 2             ? L"You have the latest version."
+                        : us == 3             ? L"Version " + g.updateVersion + L" is available."
+                        : us == 4             ? L"Downloading " + g.updateVersion + L"…  " +
                                         std::to_wstring(static_cast<int>(g.updateProgress * 100)) + L"%"
-                        : us == 5 ? i18n::text(L"Version ") + g.updateVersion + i18n::text(L" is ready to install.")
-                        : us == 6 ? i18n::text(L"Last check failed: ") + g.updateError
-                                  : i18n::text(L"Checks automatically every few hours.");
+                        : us == 5 ? L"Version " + g.updateVersion + L" is ready to install."
+                        : us == 6 ? L"Last check failed: " + g.updateError
+                                  : L"Checks automatically every few hours.";
     text(gr, line, gp::RectF(x + dp(90), y + dp(48), w - dp(300), dp(20)), *g.fSmall, us == 6 ? C_BAD : C_DIM);
     if (us == 5) {
-        button(gr, gp::RectF(x + w - dp(196), y + dp(27), dp(180), dp(38)), i18n::text(L"Restart and update"), Btn::Primary, true,
+        button(gr, gp::RectF(x + w - dp(196), y + dp(27), dp(180), dp(38)), L"Restart and update", Btn::Primary, true,
                restartForUpdate);
     } else if (us == 3) {
-        button(gr, gp::RectF(x + w - dp(196), y + dp(27), dp(180), dp(38)), i18n::text(L"Download update"), Btn::Primary, true,
+        button(gr, gp::RectF(x + w - dp(196), y + dp(27), dp(180), dp(38)), L"Download update", Btn::Primary, true,
                [] { checkForUpdates(true); });
     } else {
         button(
-            gr, gp::RectF(x + w - dp(196), y + dp(27), dp(180), dp(38)), i18n::text(L"Check now"), Btn::Secondary,
+            gr, gp::RectF(x + w - dp(196), y + dp(27), dp(180), dp(38)), L"Check now", Btn::Secondary,
             update::configured() && us != 1 && us != 4, [] { checkForUpdates(true); }, L"\xE72C");
     }
     y += dp(106);
@@ -2787,7 +2750,7 @@ void drawUpdates(gp::Graphics &gr) {
         card(gr, gp::RectF(x, y, w, dp(92)));
         text(gr, android == 2 ? L"\xE73E" : L"\xE7FC", gp::RectF(x + dp(18), y, dp(56), dp(92)), *g.fIconBig,
              android == 2 ? C_GOOD : C_ACCENT, gp::StringAlignmentCenter);
-        text(gr, i18n::text(L"Android game update"), gp::RectF(x + dp(90), y + dp(14), w - dp(300), dp(24)), *g.fBold, C_TEXT);
+        text(gr, L"Android game update", gp::RectF(x + dp(90), y + dp(14), w - dp(300), dp(24)), *g.fBold, C_TEXT);
         std::wstring detail;
         if (imageBusy)
             detail = setup::progress.text();
@@ -2795,10 +2758,10 @@ void drawUpdates(gp::Graphics &gr) {
             std::lock_guard<std::mutex> l(setup::progress.lock);
             detail = setup::progress.error;
         } else if (android == 2)
-            detail = i18n::text(L"Ready. Your phone switches to it the next time it starts; apps, accounts and saves are kept.");
+            detail = L"Ready. Your phone switches to it the next time it starts; apps, accounts and saves are kept.";
         else
-            detail = i18n::text(L"Unity games such as Subway Surfers and Temple Run 2 can crash on this phone's Android build. "
-                                L"Google's newer Android 15 build fixes that; apps, accounts and saves are kept.");
+            detail = L"Unity games such as Subway Surfers and Temple Run 2 can crash on this phone's Android build. "
+                                L"Google's newer Android 15 build fixes that; apps, accounts and saves are kept.";
         text(gr, detail, gp::RectF(x + dp(90), y + dp(38), w - dp(300), dp(44)), *g.fSmall, imageFailed ? C_BAD : C_DIM,
              gp::StringAlignmentNear, gp::StringAlignmentNear, true);
         gp::RectF action(x + w - dp(196), y + dp(27), dp(180), dp(38));
@@ -2806,16 +2769,16 @@ void drawUpdates(gp::Graphics &gr) {
             gp::RectF bar(x + dp(90), y + dp(80), w - dp(300), dp(4));
             roundFill(gr, bar, dp(2), C_CHIP);
             gradientFill(gr, gp::RectF(bar.X, bar.Y, std::max(dp(4), bar.Width * setup::progress.fraction), bar.Height), dp(2));
-            button(gr, action, i18n::text(L"Cancel"), Btn::Secondary, true, [] { setup::progress.cancel = true; });
+            button(gr, action, L"Cancel", Btn::Secondary, true, [] { setup::progress.cancel = true; });
         } else if (android == 1 || imageFailed) {
             wchar_t size[32];
             swprintf(size, std::size(size), L"  ·  %.1f GB", double(setup::imageDownloadBytes()) / 1e9);
             button(
-                gr, action, std::wstring(imageFailed ? i18n::text(L"Try again") : i18n::text(L"Download")) + size, Btn::Primary,
+                gr, action, std::wstring(imageFailed ? L"Try again" : L"Download") + size, Btn::Primary,
                 !paths().sdk.empty(),
                 [] {
                     if (!setup::startImageUpdate(paths().sdk)) {
-                        say(i18n::text(L"Another Android download is already running."), true);
+                        say(L"Another Android download is already running.", true);
                         return;
                     }
                     g.imageJob = true;
@@ -2828,15 +2791,15 @@ void drawUpdates(gp::Graphics &gr) {
         notesHeight = 104;
     }
     toggle(
-        gr, gp::RectF(x, y, w, dp(56)), i18n::text(L"Update automatically"),
-        i18n::text(L"Downloads new versions in the background; they're signed and checked first."), g.set.autoUpdate, update::configured(),
+        gr, gp::RectF(x, y, w, dp(56)), L"Update automatically",
+        L"Downloads new versions in the background; they're signed and checked first.", g.set.autoUpdate, update::configured(),
         [] {
             g.set.autoUpdate = !g.set.autoUpdate;
             save();
         },
         L"\xE895");
     y += dp(72);
-    label(gr, i18n::text(L"WHAT'S NEW"), x, y, w);
+    label(gr, L"WHAT'S NEW", x, y, w);
     gp::RectF notes(x, y + dp(22), w, dp(notesHeight));
     card(gr, notes);
     // An update on its way shows what it brings; otherwise this version's changes.
@@ -2844,33 +2807,32 @@ void drawUpdates(gp::Graphics &gr) {
     std::vector<App::ChangeVersion> list = coming ? parseChanges(g.updateNotes, g.updateVersion) : g.changes;
     gr.SetClip(gp::RectF(notes.X, notes.Y + dp(4), notes.Width, notes.Height - dp(8)));
     float endY =
-        drawChanges(gr, list, notes.X + dp(20), notes.Y + dp(16), notes.Width - dp(40), 1, coming ? i18n::text(L"Coming in ") : nullptr);
+        drawChanges(gr, list, notes.X + dp(20), notes.Y + dp(16), notes.Width - dp(40), 1, coming ? L"Coming in " : nullptr);
     gr.ResetClip();
     if (endY > notes.GetBottom()) {
         gp::LinearGradientBrush fade(gp::PointF(0, notes.GetBottom() - dp(56)), gp::PointF(0, notes.GetBottom() - dp(2)),
                                      gp::Color(0, 0x1A, 0x1D, 0x26), gp::Color(C_CARD));
         gr.FillRectangle(&fade, notes.X + dp(2), notes.GetBottom() - dp(56), notes.Width - dp(4), dp(54));
     }
-    button(gr, gp::RectF(x + w - dp(150), y - dp(7), dp(150), dp(28)), i18n::text(L"Full changelog"), Btn::Ghost, true, showChangelog,
+    button(gr, gp::RectF(x + w - dp(150), y - dp(7), dp(150), dp(28)), L"Full changelog", Btn::Ghost, true, showChangelog,
            L"\xE8A5");
     y += dp(notesHeight + 34);
     text(gr, L"Android Emulator and Android 15 by Google (Android SDK License). Magisk by topjohnwu and rootAVD by newbit (GPL-3.0).",
          gp::RectF(x, y, w - dp(110), dp(34)), *g.fTiny, C_FAINT, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
-    button(gr, gp::RectF(x + w - dp(100), y - dp(4), dp(100), dp(28)), i18n::text(L"Open log"), Btn::Ghost, exists(paths().log),
+    button(gr, gp::RectF(x + w - dp(100), y - dp(4), dp(100), dp(28)), L"Open log", Btn::Ghost, exists(paths().log),
            [] { ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + paths().log + L"\"").c_str(), nullptr, SW_SHOWNORMAL); });
 }
 
 void drawSetup(gp::Graphics &gr) {
     const float x = X0(), w = CW();
     bool havePhone = !paths().avdDir.empty();
-    languagePicker(gr);
-    pageHeader(gr, i18n::text(L"Set up your phone"),
-               havePhone ? i18n::text(L"Your phone was found; only Android itself is missing. About 2.2 GB from Google.")
-                         : i18n::text(L"A one-time download of Android from Google. About 2.2 GB."));
+    pageHeader(gr, L"Set up your phone",
+               havePhone ? L"Your phone was found; only Android itself is missing. About 2.2 GB from Google."
+                         : L"A one-time download of Android from Google. About 2.2 GB.");
     auto chooseSdk = [] {
         BROWSEINFOW bi{};
         bi.hwndOwner = g.hwnd;
-        bi.lpszTitle = i18n::text(L"Choose your Android SDK folder (the one with emulator and platform-tools)");
+        bi.lpszTitle = L"Choose your Android SDK folder (the one with emulator and platform-tools)";
         bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
         if (PIDLIST_ABSOLUTE pidl = SHBrowseForFolderW(&bi)) {
             wchar_t path[MAX_PATH];
@@ -2879,9 +2841,9 @@ void drawSetup(gp::Graphics &gr) {
                     if (g.set.autoStart)
                         PostMessageW(g.hwnd, WM_APP_REFRESH, 1, 0);
                     else
-                        say(i18n::text(L"Android SDK found. Press Start phone to play."));
+                        say(L"Android SDK found. Press Start phone to play.");
                 } else
-                    say(i18n::text(L"That folder doesn't contain Google's Android emulator and platform tools."), true);
+                    say(L"That folder doesn't contain Google's Android emulator and platform tools.", true);
             }
             CoTaskMemFree(pidl);
         }
@@ -2899,25 +2861,25 @@ void drawSetup(gp::Graphics &gr) {
         text(gr, title, gp::RectF(x + dp(50), yy + dp(10), w - dp(230), dp(20)), *g.fBold, C_TEXT);
         text(gr, sub, gp::RectF(x + dp(50), yy + dp(31), w - dp(230), dp(18)), *g.fSmall, C_DIM);
     };
-    check(hv, i18n::text(L"Windows Hypervisor Platform"),
-          hv ? i18n::text(L"On. The phone runs at full speed.") : i18n::text(L"Off. Needed to run the phone; a restart follows."), y);
+    check(hv, L"Windows Hypervisor Platform",
+          hv ? L"On. The phone runs at full speed." : L"Off. Needed to run the phone; a restart follows.", y);
     if (!hv) {
-        button(gr, gp::RectF(x + w - dp(166), y + dp(10), dp(150), dp(38)), i18n::text(L"Turn it on"), Btn::Secondary, true, [] {
+        button(gr, gp::RectF(x + w - dp(166), y + dp(10), dp(150), dp(38)), L"Turn it on", Btn::Secondary, true, [] {
             std::thread([] {
                 bool ok = setup::enableHypervisor();
-                say(ok ? i18n::text(L"Done. Restart the PC, then open Velox again.")
-                       : i18n::text(L"Windows couldn't turn it on (or the prompt was declined)."),
+                say(ok ? L"Done. Restart the PC, then open Velox again."
+                       : L"Windows couldn't turn it on (or the prompt was declined).",
                     !ok);
             }).detach();
         });
     }
     y += dp(66);
-    check(space, i18n::text(L"Install folder"), home + L"  ·  " + std::to_wstring(freeGb) + i18n::text(L" GB free, about 10 GB needed"), y);
-    button(gr, gp::RectF(x + w - dp(166), y + dp(10), dp(150), dp(38)), i18n::text(L"Change…"), Btn::Secondary, !setup::progress.running,
+    check(space, L"Install folder", home + L"  ·  " + std::to_wstring(freeGb) + L" GB free, about 10 GB needed", y);
+    button(gr, gp::RectF(x + w - dp(166), y + dp(10), dp(150), dp(38)), L"Change…", Btn::Secondary, !setup::progress.running,
            [] {
                BROWSEINFOW bi{};
                bi.hwndOwner = g.hwnd;
-               bi.lpszTitle = i18n::text(L"Choose where Velox keeps Android and your phone");
+               bi.lpszTitle = L"Choose where Velox keeps Android and your phone";
                bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
                if (PIDLIST_ABSOLUTE pidl = SHBrowseForFolderW(&bi)) {
                    wchar_t path[MAX_PATH];
@@ -2938,12 +2900,12 @@ void drawSetup(gp::Graphics &gr) {
               g.licenseAccepted ? C_ACCENT : (g.hover == id ? C_CHIP_HOVER : C_CHIP));
     if (g.licenseAccepted)
         text(gr, L"\xE73E", gp::RectF(x + dp(4), y + dp(4), dp(22), dp(22)), *g.fIcon, C_TEXT, gp::StringAlignmentCenter);
-    text(gr, i18n::text(L"I accept the Android SDK License Agreement from Google."), gp::RectF(x + dp(38), y, w - dp(200), dp(30)),
+    text(gr, L"I accept the Android SDK License Agreement from Google.", gp::RectF(x + dp(38), y, w - dp(200), dp(30)),
          *g.fText, C_TEXT);
-    button(gr, gp::RectF(x + w - dp(166), y - dp(2), dp(150), dp(34)), i18n::text(L"Read license"), Btn::Ghost, !g.licenseLoading, [] {
+    button(gr, gp::RectF(x + w - dp(166), y - dp(2), dp(150), dp(34)), L"Read license", Btn::Ghost, !g.licenseLoading, [] {
         if (g.licenseLoading.exchange(true))
             return;
-        say(i18n::text(L"Getting the license from Google…"));
+        say(L"Getting the license from Google…");
         std::thread([] {
             std::wstring text, err;
             if (setup::fetchLicense(text, err)) {
@@ -2956,7 +2918,7 @@ void drawSetup(gp::Graphics &gr) {
                 PostMessageW(g.hwnd, WM_APP_REFRESH, 2, 0);
                 say(L"");
             } else {
-                say(i18n::text(L"Couldn't get the license: ") + err + L". It's also at developer.android.com/studio/terms", true);
+                say(L"Couldn't get the license: " + err + L". It's also at developer.android.com/studio/terms", true);
             }
             g.licenseLoading = false;
             PostMessageW(g.hwnd, WM_APP_REFRESH, 0, 0);
@@ -2964,8 +2926,8 @@ void drawSetup(gp::Graphics &gr) {
     });
     y += dp(46);
     text(gr,
-         i18n::text(L"Everything comes straight from dl.google.com and is checked against its official checksum. "
-                    L"Nothing is sent anywhere, and the launcher never needs admin rights for this."),
+         L"Everything comes straight from dl.google.com and is checked against its official checksum. "
+                    L"Nothing is sent anywhere, and the launcher never needs admin rights for this.",
          gp::RectF(x, y, w, dp(40)), *g.fSmall, C_DIM, gp::StringAlignmentNear, gp::StringAlignmentNear, true);
     y += dp(56);
 
@@ -2974,18 +2936,18 @@ void drawSetup(gp::Graphics &gr) {
         roundFill(gr, bar, dp(4), C_CHIP);
         gradientFill(gr, gp::RectF(bar.X, bar.Y, std::max(dp(8), bar.Width * setup::progress.fraction), bar.Height), dp(4));
         text(gr, setup::progress.text(), gp::RectF(x, y + dp(24), w - dp(130), dp(20)), *g.fText, C_DIM);
-        button(gr, gp::RectF(x + w - dp(120), y + dp(22), dp(120), dp(34)), i18n::text(L"Cancel"), Btn::Secondary, true,
+        button(gr, gp::RectF(x + w - dp(120), y + dp(22), dp(120), dp(34)), L"Cancel", Btn::Secondary, true,
                [] { setup::progress.cancel = true; });
     } else {
         bool can = hv && space && g.licenseAccepted;
         button(
-            gr, gp::RectF(x, y, dp(260), dp(48)), i18n::text(L"Download and set up"), Btn::Primary, can,
+            gr, gp::RectF(x, y, dp(260), dp(48)), L"Download and set up", Btn::Primary, can,
             [] {
                 setup::start();
                 SetTimer(g.hwnd, TIMER_ANIM, 200, nullptr);
             },
             L"\xE896");
-        button(gr, gp::RectF(x + dp(272), y, w - dp(272), dp(48)), i18n::text(L"Use existing Android SDK…"), Btn::Secondary, true,
+        button(gr, gp::RectF(x + dp(272), y, w - dp(272), dp(48)), L"Use existing Android SDK…", Btn::Secondary, true,
                chooseSdk);
         if (setup::progress.failed) {
             std::lock_guard<std::mutex> l(setup::progress.lock);
@@ -3040,18 +3002,18 @@ void drawSidebar(gp::Graphics &gr, float H) {
     roundFill(gr, status, dp(12), C_CARD);
     gp::ARGB dot = st == State::Running ? C_GOOD : st == State::Stopped ? C_FAINT : C_WARN;
     gr.FillEllipse(&solid(dot), status.X + dp(14), status.Y + dp(15), dp(9), dp(9));
-    std::wstring s1 = setupMode               ? i18n::text(L"Not set up")
-                      : st == State::Running  ? i18n::text(L"Running")
-                      : st == State::Starting ? i18n::text(L"Starting")
-                      : st == State::Stopping ? i18n::text(L"Closing")
-                                              : i18n::text(L"Off");
+    std::wstring s1 = setupMode               ? L"Not set up"
+                      : st == State::Running  ? L"Running"
+                      : st == State::Starting ? L"Starting"
+                      : st == State::Stopping ? L"Closing"
+                                              : L"Off";
     text(gr, s1, gp::RectF(status.X + dp(30), status.Y + dp(8), status.Width - dp(36), dp(22)), *g.fBold, C_TEXT);
-    std::wstring s2 = st == State::Running    ? (needsRestart() ? i18n::text(L"Restart to apply changes")
+    std::wstring s2 = st == State::Running    ? (needsRestart() ? L"Restart to apply changes"
                                                                 : std::wstring(displays()[phone::running.display].name) + L"  ·  " +
                                                                    std::to_wstring(phone::running.rate) + L" Hz")
                       : st == State::Starting ? phone::boot.text()
-                      : setupMode             ? i18n::text(L"Download Android first")
-                                              : i18n::text(L"Press Start to play");
+                      : setupMode             ? L"Download Android first"
+                                              : L"Press Start to play";
     text(gr, s2, gp::RectF(status.X + dp(14), status.Y + dp(30), status.Width - dp(20), dp(18)), *g.fSmall,
          needsRestart() ? C_WARN : C_DIM);
     if (st == State::Starting) {
@@ -3061,20 +3023,20 @@ void drawSidebar(gp::Graphics &gr, float H) {
     }
     gp::RectF main(dp(12), H - dp(84), dp(SIDE_W - 24), dp(48));
     if (setupMode) {
-        button(gr, main, i18n::text(L"Start phone"), Btn::Primary, false, [] {}, L"\xE768");
+        button(gr, main, L"Start phone", Btn::Primary, false, [] {}, L"\xE768");
     } else if (st == State::Starting) {
-        button(gr, main, i18n::text(L"Cancel startup"), Btn::Secondary, true, cancelStartingPhone, L"\xE711");
+        button(gr, main, L"Cancel startup", Btn::Secondary, true, cancelStartingPhone, L"\xE711");
     } else if (st == State::Running && needsRestart()) {
         float half = (main.Width - dp(8)) * 0.62f;
-        button(gr, gp::RectF(main.X, main.Y, half, main.Height), i18n::text(L"Restart"), Btn::Primary, true, restartToApply, L"\xE72C");
-        button(gr, gp::RectF(main.X + half + dp(8), main.Y, main.Width - half - dp(8), main.Height), i18n::text(L"Stop"), Btn::Secondary,
+        button(gr, gp::RectF(main.X, main.Y, half, main.Height), L"Restart", Btn::Primary, true, restartToApply, L"\xE72C");
+        button(gr, gp::RectF(main.X + half + dp(8), main.Y, main.Width - half - dp(8), main.Height), L"Stop", Btn::Secondary,
                true, [] { stopPhone(false); });
     } else if (st == State::Running) {
-        button(gr, main, i18n::text(L"Stop phone"), Btn::Secondary, true, [] { stopPhone(false); }, L"\xE71A");
+        button(gr, main, L"Stop phone", Btn::Secondary, true, [] { stopPhone(false); }, L"\xE71A");
     } else {
-        const wchar_t *lbl = st == State::Starting   ? i18n::text(L"Starting…")
-                             : st == State::Stopping ? i18n::text(L"Closing…")
-                                                     : i18n::text(L"Start phone");
+        const wchar_t *lbl = st == State::Starting   ? L"Starting…"
+                             : st == State::Stopping ? L"Closing…"
+                                                     : L"Start phone";
         button(gr, main, lbl, Btn::Primary, st == State::Stopped, startPhone, L"\xE768");
     }
 }
@@ -3172,9 +3134,9 @@ void paint(HDC dc, int cw, int ch) {
         err = g.messageError;
     }
     if (msg.empty() && g.page == PERFORMANCE)
-        msg = i18n::text(L"Unavailable choices are greyed out. Memory limits leave room for Windows.");
+        msg = L"Unavailable choices are greyed out. Memory limits leave room for Windows.";
     if (msg.empty() && running() && g.page == HOME)
-        msg = i18n::text(L"Tip: drop APKs, app bundles or other files here to put them on the phone.");
+        msg = L"Tip: drop APKs, app bundles or other files here to put them on the phone.";
     if (!msg.empty()) {
         gp::RectF bar(X0(), static_cast<float>(ch) - dp(40), CW(), dp(28));
         text(gr, err ? L"\xE7BA" : L"\xE946", gp::RectF(bar.X, bar.Y, dp(18), bar.Height), *g.fIcon, err ? C_BAD : C_FAINT,
@@ -3531,15 +3493,15 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     // A failure stays on the Updates page until the next attempt.
                     if (setup::progress.done) {
                         g.imageJob = false;
-                        say(running() ? i18n::text(L"The Android game update is ready. Restart the phone to apply it.")
-                                      : i18n::text(L"The Android game update is ready. It's applied the next time the phone starts."));
+                        say(running() ? L"The Android game update is ready. Restart the phone to apply it."
+                                      : L"The Android game update is ready. It's applied the next time the phone starts.");
                     }
                 } else if (setup::progress.done) {
                     findPaths();
                     if (g.set.autoStart)
                         PostMessageW(hwnd, WM_APP_REFRESH, 1, 0);
                     else
-                        say(i18n::text(L"Your phone is set up. Press Start phone to play."));
+                        say(L"Your phone is set up. Press Start phone to play.");
                 }
             }
             invalidate(hwnd, nullptr, FALSE);
@@ -3583,7 +3545,7 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             if (st == State::Running && !alive) {
                 phone::onExitedOutside();
-                say(i18n::text(L"The phone was closed."));
+                say(L"The phone was closed.");
             } else if (st == State::Stopped && alive) {
                 phone::state = State::Running; // started some other way, or by an earlier Velox
                 if (!phone::adoptRunning()) {
@@ -3673,7 +3635,7 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             g.set.autoRotate = !g.set.autoRotate;
             setAutoRotation(g.set.autoRotate);
             save();
-            say(g.set.autoRotate ? i18n::text(L"Automatic rotation on.") : i18n::text(L"Rotation locked."));
+            say(g.set.autoRotate ? L"Automatic rotation on." : L"Rotation locked.");
         } else if (running()) {
             if (action == Back || action == Home || action == Recents || action == playtools::Settings || action == Power)
                 playtools::release();
@@ -3720,10 +3682,8 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP + 41: {
         std::unique_ptr<experience::GuestPreferences> prefs(reinterpret_cast<experience::GuestPreferences *>(lp));
         int currentNavigation = g.set.gestureNavigation ? 2 : g.set.reverseButtons ? 1 : 0;
-        if (g.set.autoRotate == prefs->rotate && currentNavigation == prefs->navigation && g.set.language == prefs->language)
+        if (g.set.autoRotate == prefs->rotate && currentNavigation == prefs->navigation)
             return 0;
-        g.set.language = prefs->language;
-        i18n::language(g.set.language);
         g.set.autoRotate = prefs->rotate;
         g.set.gestureNavigation = prefs->navigation == 2;
         if (prefs->navigation != 2)
@@ -3731,7 +3691,7 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         setAutoRotation(g.set.autoRotate);
         setGestureNavigation(g.set.gestureNavigation, g.set.reverseButtons);
         save();
-        say(i18n::text(L"Settings updated from your phone."));
+        say(L"Settings updated from your phone.");
         return 0;
     }
     case studio::CHANGED:
@@ -3846,13 +3806,13 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (item.first.Contains(static_cast<float>(point.x), static_cast<float>(point.y))) {
                 auto app = item.second;
                 HMENU menu = CreatePopupMenu();
-                AppendMenuW(menu, MF_STRING, 1, i18n::text(L"Play"));
-                AppendMenuW(menu, MF_STRING, 2, i18n::text(L"Edit controls"));
-                AppendMenuW(menu, MF_STRING, 5, i18n::text(L"Game preset…"));
+                AppendMenuW(menu, MF_STRING, 1, L"Play");
+                AppendMenuW(menu, MF_STRING, 2, L"Edit controls");
+                AppendMenuW(menu, MF_STRING, 5, L"Game preset…");
                 AppendMenuW(menu, MF_STRING | (running() ? 0 : MF_GRAYED), 3,
-                            app.favorite ? i18n::text(L"Remove from favorites") : i18n::text(L"Add to favorites"));
+                            app.favorite ? L"Remove from favorites" : L"Add to favorites");
                 AppendMenuW(menu, MF_STRING | (running() ? 0 : MF_GRAYED), 4,
-                            app.game ? i18n::text(L"Remove from Games") : i18n::text(L"Mark as game"));
+                            app.game ? L"Remove from Games" : L"Mark as game");
                 ClientToScreen(hwnd, &point);
                 int action = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, point.x, point.y, 0, hwnd, nullptr);
                 DestroyMenu(menu);
@@ -3914,7 +3874,7 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (vault::progress.running) {
             g.closeAfterVault = true;
             vault::progress.cancel = true;
-            say(i18n::text(L"Cancelling recovery safely before closing…"));
+            say(L"Cancelling recovery safely before closing…");
             return 0;
         }
         DestroyWindow(hwnd);
@@ -3985,7 +3945,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int show) {
     overlay::restoreCursor(); // in case an earlier session ended badly
     update::cleanup();
     loadSettings(g.set, g.firstRun);
-    i18n::language(g.set.language);
     phone::backgroundPolicy(g.set.backgroundRate, g.set.backgroundMute, g.set.rate);
     // A downloaded update is installed before anything else starts.
     if (instances::id().empty() && g.set.autoUpdate && !instances::otherLaunchers() && update::pendingReady() && update::applyPending()) {
@@ -3998,7 +3957,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int show) {
     if (!recovered)
         g.page = RECOVERY;
     loadSettings(g.set, g.firstRun);
-    i18n::language(g.set.language);
     findPaths();
     setAutoRotation(g.set.autoRotate);
     setGestureNavigation(g.set.gestureNavigation, g.set.reverseButtons);
@@ -4034,19 +3992,19 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int show) {
     wc.lpszClassName = windowClass.c_str();
     RegisterClassExW(&wc);
     UINT dpi = GetDpiForSystem();
-    auto windowTitle = instances::id().empty() ? L"Velox" : L"Velox · " + i18n::tr(instances::name());
+    auto windowTitle = instances::id().empty() ? L"Velox" : L"Velox · " + std::wstring(instances::name());
     HWND hwnd = CreateWindowExW(
         0, wc.lpszClassName, windowTitle.c_str(), WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN, CW_USEDEFAULT,
         CW_USEDEFAULT, MulDiv(static_cast<int>(WIN_W), dpi, 96), MulDiv(static_cast<int>(WIN_H), dpi, 96), nullptr, nullptr, inst, nullptr);
     if (!installed())
         g.page = HOME;
     if (g.firstRun && installed())
-        say(i18n::text(L"Welcome! Settings were picked for this PC: ") + hostSummary());
+        say(L"Welcome! Settings were picked for this PC: " + hostSummary());
     wchar_t justUpdated[32] = L"";
     GetPrivateProfileStringW(L"update", L"justupdated", L"", justUpdated, 32, iniPath().c_str());
     if (*justUpdated) {
         WritePrivateProfileStringW(L"update", L"justupdated", nullptr, iniPath().c_str());
-        say(std::wstring(i18n::text(L"Updated to ")) + justUpdated + i18n::text(L". See what's new under Updates."));
+        say(std::wstring(L"Updated to ") + justUpdated + L". See what's new under Updates.");
     }
     ShowWindow(hwnd, show);
     UpdateWindow(hwnd);
@@ -4088,17 +4046,17 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int show) {
             Sleep(100);
             NavigationResult navigation = syncNavigation();
             if (navigation == NavigationResult::NeedsRoot && lastNavigation != navigation)
-                say(i18n::text(L"Reverse button order needs Root enabled on the Phone page."), true);
+                say(L"Reverse button order needs Root enabled on the Phone page.", true);
             if (navigation == NavigationResult::NeedsAccess && lastNavigation != navigation)
-                say(i18n::text(L"In Magisk, open Superuser, tap + and enable Shell to use reversed buttons."), true);
+                say(L"In Magisk, open Superuser, tap + and enable Shell to use reversed buttons.", true);
             if (navigation == NavigationResult::RestartRequired && lastNavigation != navigation)
-                say(i18n::text(L"Restart the phone to finish setting up reversed buttons."));
+                say(L"Restart the phone to finish setting up reversed buttons.");
             if (navigation == NavigationResult::Unsupported && lastNavigation != navigation)
-                say(i18n::text(L"Reversed buttons aren't supported by this phone's launcher version."), true);
+                say(L"Reversed buttons aren't supported by this phone's launcher version.", true);
             if (navigation == NavigationResult::Applied &&
                 (lastNavigation == NavigationResult::NeedsRoot || lastNavigation == NavigationResult::NeedsAccess || lastNavigation == NavigationResult::RestartRequired ||
                  lastNavigation == NavigationResult::Unsupported))
-                say(i18n::text(L"Navigation updated."));
+                say(L"Navigation updated.");
             if (navigation != NavigationResult::Unchanged)
                 lastNavigation = navigation;
             syncOrientation();

@@ -22,7 +22,6 @@ public class HomeActivity extends Activity {
     ArrayList<Catalog.App> cachedApps = new ArrayList<>();
     Runnable appRefresh = () -> reloadApps();
     SharedPreferences.OnSharedPreferenceChangeListener appChanges = (prefs, key) -> {
-        if ("language".equals(key)) { handler.post(() -> build()); return; }
         if (key != null && (key.startsWith("fav:") || key.startsWith("game:") || key.startsWith("played:"))) {
             handler.removeCallbacks(appRefresh);
             handler.postDelayed(appRefresh, 80);
@@ -32,7 +31,7 @@ public class HomeActivity extends Activity {
         public void run() {
             if (clock != null) {
                 clock.setText(android.text.format.DateFormat.getTimeFormat(HomeActivity.this).format(new Date()));
-                date.setText(new SimpleDateFormat("EEEE, d MMMM", Strings.locale(HomeActivity.this)).format(new Date()));
+                date.setText(new SimpleDateFormat("EEEE, d MMMM", Locale.ENGLISH).format(new Date()));
             }
             handler.postDelayed(this, 60000 - System.currentTimeMillis() % 60000);
         }
@@ -97,7 +96,7 @@ public class HomeActivity extends Activity {
         search.setTextColor(Design.TEXT);
         search.setHintTextColor(Design.DIM);
         search.setTextSize(15);
-        search.setHint(Strings.text(this, getResources().getConfiguration().fontScale > 1.2f ? "Search apps" : "Search your games and apps"));
+        search.setHint(getResources().getConfiguration().fontScale > 1.2f ? "Search apps" : "Search your games and apps");
         search.setBackground(Design.shape(0xd91b1e30, Design.dp(this, 18)));
         search.setPadding(pad, Design.dp(this, 14), pad, Design.dp(this, 14));
         search.setText(query);
@@ -192,7 +191,7 @@ public class HomeActivity extends Activity {
             cell.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x338b6cff), null,
                                                                             Design.shape(0xffffffff, Design.dp(this, 18))));
             cell.setFocusable(true);
-            cell.setContentDescription(a.label + (a.favorite ? (Catalog.prefs(this).getInt("language",0)==1 ? ", Favorit" : ", favorite") : ""));
+            cell.setContentDescription(a.label + (a.favorite ? ", favorite" : ""));
             ImageView icon = new ImageView(this);
             icon.setImageDrawable(a.icon);
             cell.addView(icon, new LinearLayout.LayoutParams(Design.dp(this, 53), Design.dp(this, 53)));
@@ -205,13 +204,13 @@ public class HomeActivity extends Activity {
             cell.addView(label, new LinearLayout.LayoutParams(-1, (int)Math.ceil(label.getPaint().getFontSpacing() * 2) + Design.dp(this, 5)));
             cell.setOnClickListener(v -> {
                 if (!Catalog.launch(this, a.component))
-                    Toast.makeText(this, Strings.text(this,"This app couldn't be opened."), Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "This app couldn't be opened.", Toast.LENGTH_SHORT).show();
             });
             cell.setOnLongClickListener(v -> {
                 new AlertDialog.Builder(this)
                     .setTitle(a.label)
-                    .setItems(Strings.texts(this,new String[] {a.favorite ? "Remove from favorites" : "Add to favorites",
-                                            a.game ? "Remove from Games" : "Mark as game", "App information"}),
+                    .setItems(new String[] {a.favorite ? "Remove from favorites" : "Add to favorites",
+                                            a.game ? "Remove from Games" : "Mark as game", "App information"},
                               (d, which) -> {
                                   if (which == 0) {
                                       Catalog.prefs(this).edit().putBoolean("fav:" + a.component, !a.favorite).apply();

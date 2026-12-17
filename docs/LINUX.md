@@ -1,7 +1,5 @@
 # Velox on Linux
 
-[Deutsch](LINUX.de.md)
-
 Velox's AppImage contains the launcher, its Python/Qt runtime, controls and original
 wallpapers. Android is downloaded directly from Google after you accept the SDK
 license. A separate Android SDK or Python installation is not required.
@@ -19,8 +17,7 @@ Mint, Fedora, Arch, openSUSE and compatible enterprise desktops. It is not an AR
 Alpine/musl or NixOS-native build. Distribution packaging and driver differences
 can still affect compatibility.
 
-The packaged UI has been checked on Debian 12 and AlmaLinux 9, including English
-and German. Android setup and KVM boots, recovery, cloning and controls have been
+The packaged UI has been checked on Debian 12 and AlmaLinux 9. Android setup and KVM boots, recovery, cloning and controls have been
 tested on Debian 12. Native pointer capture has been tested on isolated X11 and
 Wayland desktops. These checks do not cover every distribution, physical graphics
 card or controller model.

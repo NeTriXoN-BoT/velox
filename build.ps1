@@ -118,7 +118,7 @@ $guard = [IO.File]::ReadAllText("$root\navigation\post-fs-data.sh").Replace("`r"
 Push-Location "$root\src"
 $resArgs = @('-I', '..\build', 'app.rc', '-O', 'coff', '-o', "$build\app.res")
 try { Run "$gcc\windres.exe" @resArgs } finally { Pop-Location }
-$sources = 'main', 'phone', 'art', 'overlay', 'net', 'setup', 'update', 'sysmon', 'experience', 'playtools', 'controllers', 'presets', 'vault', 'studio', 'instances', 'localization' | ForEach-Object { "$root\src\$_.cpp" }
+$sources = 'main', 'phone', 'art', 'overlay', 'net', 'setup', 'update', 'sysmon', 'experience', 'playtools', 'controllers', 'presets', 'vault', 'studio', 'instances' | ForEach-Object { "$root\src\$_.cpp" }
 $exe = Join-Path $Out 'Velox.exe'
 $gccArgs = @('-B', 'build/manifest/', ('-ffile-prefix-map=' + $root + '=.'), ('-ffile-prefix-map=' + $root.Replace('\','/') + '=.'),
     '-std=c++20', '-O2', '-s', '-static', '-municode', '-mwindows', '-Wall', '-I', $build, '-I', "$root\src") + $sources +

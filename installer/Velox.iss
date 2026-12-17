@@ -45,7 +45,6 @@ WizardSmallImageFile=..\build\installer-art\small-55x55.png,..\build\installer-a
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 
 [Messages]
 english.WelcomeLabel1=Welcome to Velox
@@ -53,21 +52,12 @@ english.WelcomeLabel2=Your games. Your phone. Your space.%n%nSetup installs Velo
 english.FinishedHeadingLabel=Velox is ready
 english.FinishedLabel=You'll find Velox in the Start menu. Open it to set up your gaming phone.
 english.SelectTasksDesc=Choose your shortcuts.
-german.WelcomeLabel1=Willkommen bei Velox
-german.WelcomeLabel2=Deine Spiele. Dein Handy. Dein Platz.%n%nVelox wird für dein Windows-Konto installiert. Administratorrechte sind nicht erforderlich.%n%nBeim ersten Start lädt Velox Android automatisch herunter und richtet es ein, nachdem du die SDK-Bedingungen von Google akzeptiert hast. Plane ca. 2,2 GB Download und 10 GB freien Speicher ein. Eine separate SDK-Installation ist nicht nötig.
-german.FinishedHeadingLabel=Velox ist bereit
-german.FinishedLabel=Du findest Velox im Startmenü. Öffne es, um dein Gaming-Handy einzurichten.
-german.SelectTasksDesc=Wähle deine Verknüpfungen aus.
 
 [CustomMessages]
 english.DesktopShortcut=Create a desktop shortcut
 english.Shortcuts=Shortcuts:
 english.OpenVelox=Open Velox
 english.KeptData=Your phones, apps, saves and settings stay on this PC after uninstalling Velox.
-german.DesktopShortcut=Desktop-Verknüpfung erstellen
-german.Shortcuts=Verknüpfungen:
-german.OpenVelox=Velox öffnen
-german.KeptData=Deine Handys, Apps, Spielstände und Einstellungen bleiben nach der Deinstallation auf diesem PC erhalten.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopShortcut}"; GroupDescription: "{cm:Shortcuts}"; Flags: unchecked
@@ -82,23 +72,10 @@ Name: "{autodesktop}\Velox"; Filename: "{app}\Velox.exe"; Tasks: desktopicon
 [Dirs]
 Name: "{app}\data"; Flags: uninsneveruninstall
 
-[INI]
-Filename: "{app}\data\settings.ini"; Section: "launcher"; Key: "language"; String: "{code:InitialLanguage}"; Check: NeedsLanguageSeed; Flags: createkeyifdoesntexist
-
 [Run]
 Filename: "{app}\Velox.exe"; Description: "{cm:OpenVelox}"; Flags: nowait postinstall skipifsilent
 
 [Code]
-function NeedsLanguageSeed: Boolean;
-begin
-  Result := not FileExists(ExpandConstant('{app}\data\settings.ini'));
-end;
-
-function InitialLanguage(Param: String): String;
-begin
-  if ActiveLanguage = 'german' then Result := '1' else Result := '0';
-end;
-
 procedure InitializeUninstallProgressForm;
 begin
   UninstallProgressForm.PageDescriptionLabel.Caption := CustomMessage('KeptData');

@@ -178,10 +178,6 @@ Velox keeps its settings
 in the "data" folder inside it (or in %APPDATA%\Velox if this folder can't be
 written).
 
-Choose English or Deutsch at System (or during setup). Velox Settings on the
-phone offers the same choice and synchronizes it with desktop Velox. This
-changes Velox only, not Android system language or app names.
-
 Performance detects the current desktop resolution and refresh rate. Use
 recommended considers CPU threads, dedicated/shared graphics, available RAM
 and other running Velox phones, while reserving memory for Windows. These
@@ -194,8 +190,7 @@ RAM limits reserve Windows headroom. Imported higher allocations resolve to
 the nearest supported lower choice. Auto remains conservative (up to 6 CPUs
 and 8 GB); 64 GB requires a host with enough memory left for Windows.
 
-New installations select English/German from setup or the Windows UI language,
-apply safe hardware recommendations and start the main phone automatically
+New installations apply safe hardware recommendations and start the main phone automatically
 after Android setup. Phone > Start phone with Velox changes this behavior.
 Existing configurations keep their previous startup behavior. Open controls
 for another instance does not start that instance automatically.
@@ -210,7 +205,7 @@ versions. Signed Velox application updates are delivered through GitHub releases
 Installed SDK files are not silently replaced; future SDK changes are tested
 and delivered through Velox releases.
 
-Project, source and downloads:
+Project, source, downloads and issue tracker:
 https://github.com/NeTriXoN-BoT/velox
 
 Automatic window scaling is enabled for desktop Velox and the phone window.

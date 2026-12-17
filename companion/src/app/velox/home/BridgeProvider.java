@@ -33,7 +33,7 @@ public class BridgeProvider extends ContentProvider {
             b.putString("build", Build.ID);
             b.putBoolean("ok", true);
         }
-        if ("sync".equals(method) && arg != null && arg.matches("[012],[01],[0-9]{1,19},[01]")) {
+        if ("sync".equals(method) && arg != null && arg.matches("[012],[01],[0-9]{1,19}")) {
             synchronized (Catalog.SETTINGS_LOCK) {
                 String[] f = arg.split(",");
                 long revision;
@@ -43,7 +43,7 @@ public class BridgeProvider extends ContentProvider {
                     p.edit().putLong("desktopAck", revision);
                 // Don't overwrite an Android edit made after the desktop read its state.
                 if (p.getLong("revision", 0) <= revision)
-                    edit.putInt("navigation", Integer.parseInt(f[0])).putBoolean("rotate", f[1].equals("1")).putInt("language", Integer.parseInt(f[3]));
+                    edit.putInt("navigation", Integer.parseInt(f[0])).putBoolean("rotate", f[1].equals("1"));
                 edit.apply();
                 b.putBoolean("ok", true);
             }
@@ -88,7 +88,7 @@ public class BridgeProvider extends ContentProvider {
                     synchronized (Catalog.SETTINGS_LOCK) {
                         SharedPreferences p = Catalog.prefs(getContext());
                         String line = p.getLong("revision", 0) + "\t" + p.getInt("navigation", 0) + "\t" +
-                                      (p.getBoolean("rotate", true) ? 1 : 0) + "\t" + p.getInt("language", 0) + "\n";
+                                      (p.getBoolean("rotate", true) ? 1 : 0) + "\n";
                         stream.write(line.getBytes(StandardCharsets.US_ASCII));
                     }
                 } else if ("/icon".equals(request.getPath())) {

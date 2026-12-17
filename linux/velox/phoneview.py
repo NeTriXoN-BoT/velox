@@ -406,8 +406,7 @@ class PhoneView(QWidget):
         self.setAcceptDrops(True)
         self.phone = phone
         self.settings = phone.paths.settings(phone.identity)
-        self.tr = translate or Translator(self.settings.language)
-        self._dock_labels = []
+        self.tr = translate or Translator()
         self.setWindowTitle("Velox — " + phone.metadata["name"])
         self.setWindowIcon(brand_icon())
         self.jobs = Jobs(self)
@@ -468,7 +467,6 @@ class PhoneView(QWidget):
             widget.setFocusPolicy(Qt.FocusPolicy.TabFocus)
             widget.clicked.connect(action)
             column.addWidget(widget)
-            self._dock_labels.append((widget, label))
             return widget
 
         close_button = button("close", "Close phone view (Android keeps running)", self.hide)
@@ -528,13 +526,6 @@ class PhoneView(QWidget):
         self.observed.connect(self.observe)
         QApplication.instance().focusWindowChanged.connect(self.native_focus_changed)
         self.fit()
-
-    def retranslate(self, language):
-        if isinstance(self.tr, Translator):
-            self.tr.language = language
-        for widget, text in self._dock_labels:
-            widget.setToolTip(self.tr(text))
-            widget.setAccessibleName(self.tr(text))
 
     def focused(self):
         window = self.windowHandle()

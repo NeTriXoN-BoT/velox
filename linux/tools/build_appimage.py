@@ -18,7 +18,6 @@ import zipfile
 from abi import requirements
 from build_downloads import download
 from build_licenses import collect as collect_licenses
-from translations import export
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -129,7 +128,7 @@ def qt_trim(site):
             shutil.rmtree(path) if path.is_dir() else path.unlink()
     qt = pyside / "Qt"
     for path in list(qt.iterdir()):
-        if path.name not in ("lib", "plugins", "translations", "licenses"):
+        if path.name not in ("lib", "plugins", "licenses"):
             shutil.rmtree(path) if path.is_dir() else path.unlink()
     for path in (qt / "plugins").iterdir():
         if path.name not in QT_PLUGINS:
@@ -156,9 +155,6 @@ def qt_trim(site):
                 pending.append(available[name])
     for name, path in available.items():
         if name not in needed:
-            path.unlink()
-    for path in (qt / "translations").glob("*"):
-        if path.name not in ("qtbase_de.qm", "qt_de.qm"):
             path.unlink()
 
 
@@ -221,7 +217,6 @@ def resources(appdir, artifacts, python):
     for name in ("sdk.lock.json", "android-sdk-license.txt", "patch-ramdisk.sh"):
         (target / name).write_bytes((LINUX / "assets" / name).read_bytes().replace(b"\r\n", b"\n"))
     (target / "version.txt").write_text((ROOT / "VERSION").read_text().strip() + "\n")
-    export(ROOT / "src/localization.inc", target / "de.json")
     walls = target / "wallpapers"
     walls.mkdir()
     for source in sorted((ROOT / "wallpapers").glob("*.png")):

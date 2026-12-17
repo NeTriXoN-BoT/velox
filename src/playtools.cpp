@@ -54,7 +54,7 @@ WINDOWPLACEMENT oldPlacement = [] {
 LONG_PTR oldStyle = 0;
 std::mutex lock;
 Profile current;
-std::wstring message = i18n::text(L"Choose a game, then add its controls.");
+std::wstring message = L"Choose a game, then add its controls.";
 bool editingNow = false;
 std::atomic<bool> aimLocked{false};
 bool editorTakesFocus = true;
@@ -82,22 +82,22 @@ struct Tool {
     const wchar_t *icon;
     const wchar_t *name;
 };
-const std::array<Tool, 16> tools{{{Back, L"\xE72B", i18n::text(L"Back")},
-                                  {Home, L"\xE80F", i18n::text(L"Home")},
-                                  {Recents, L"\xE8A5", i18n::text(L"Recent apps")},
-                                  {VolumeUp, L"\xE995", i18n::text(L"Volume up")},
-                                  {VolumeDown, L"\xE993", i18n::text(L"Volume down")},
-                                  {RotationLock, L"\xE7AD", i18n::text(L"Rotation lock")},
-                                  {Fullscreen, L"\xE740", i18n::text(L"Fullscreen")},
-                                  {Screenshot, L"\xE722", i18n::text(L"Screenshot")},
-                                  {Record, L"\xE714", i18n::text(L"Record screen")},
-                                  {Library, L"\xE8F1", i18n::text(L"Game library")},
-                                  {Editor, L"\xE765", i18n::text(L"Edit controls")},
-                                  {EnableMapping, L"\xE7FC", i18n::text(L"Enable mapped controls")},
-                                  {Settings, L"\xE713", i18n::text(L"Velox Settings")},
-                                  {Power, L"\xE7E8", i18n::text(L"Power button")},
-                                  {ScreenResolution, L"\xE7F4", i18n::text(L"Screen resolution")},
-                                  {SystemMonitor, L"\xE9D9", i18n::text(L"System monitor")}}};
+const std::array<Tool, 16> tools{{{Back, L"\xE72B", L"Back"},
+                                  {Home, L"\xE80F", L"Home"},
+                                  {Recents, L"\xE8A5", L"Recent apps"},
+                                  {VolumeUp, L"\xE995", L"Volume up"},
+                                  {VolumeDown, L"\xE993", L"Volume down"},
+                                  {RotationLock, L"\xE7AD", L"Rotation lock"},
+                                  {Fullscreen, L"\xE740", L"Fullscreen"},
+                                  {Screenshot, L"\xE722", L"Screenshot"},
+                                  {Record, L"\xE714", L"Record screen"},
+                                  {Library, L"\xE8F1", L"Game library"},
+                                  {Editor, L"\xE765", L"Edit controls"},
+                                  {EnableMapping, L"\xE7FC", L"Enable mapped controls"},
+                                  {Settings, L"\xE713", L"Velox Settings"},
+                                  {Power, L"\xE7E8", L"Power button"},
+                                  {ScreenResolution, L"\xE7F4", L"Screen resolution"},
+                                  {SystemMonitor, L"\xE9D9", L"System monitor"}}};
 std::vector<int> order = [] {
     std::vector<int> values;
     for (size_t i = 0; i < tools.size(); i++)
@@ -439,7 +439,7 @@ struct InputPipe {
         }
         {
             std::lock_guard<std::mutex> g(lock);
-            message = i18n::text(L"Game controls couldn't connect. Reopen the phone and try again.");
+            message = L"Game controls couldn't connect. Reopen the phone and try again.";
         }
         close();
         return false;
@@ -566,7 +566,7 @@ void inputLoop() {
             if (pipe.open()) {
                 std::lock_guard<std::mutex> g(lock);
                 if (current.enabled || current.padMode == 2)
-                    message = i18n::text(L"Touch controls ready · Esc releases mouse aim");
+                    message = L"Touch controls ready · Esc releases mouse aim";
                 cancel();
                 batch.clear();
                 reset = true;
@@ -588,7 +588,7 @@ void inputLoop() {
                 pipe.close();
                 std::lock_guard<std::mutex> g(lock);
                 cancel();
-                message = i18n::text(L"Touch controls disconnected. Reconnecting automatically…");
+                message = L"Touch controls disconnected. Reconnecting automatically…";
             }
         }
         if (!padWanted) {
@@ -615,11 +615,11 @@ void inputLoop() {
             if (!ready) {
                 native.close();
                 std::lock_guard<std::mutex> g(lock);
-                message = i18n::text(L"Native controller couldn't connect. Touch mapping is available.");
+                message = L"Native controller couldn't connect. Touch mapping is available.";
             } else {
                 lastNative.clear();
                 std::lock_guard<std::mutex> g(lock);
-                message = i18n::text(L"Velox Controller connected to Android");
+                message = L"Velox Controller connected to Android";
             }
         }
         if (native.process) {
@@ -660,8 +660,7 @@ void drawText(gp::Graphics &gr, const std::wstring &s, const gp::RectF &r, float
     fmt.SetAlignment(gp::StringAlignmentCenter);
     fmt.SetLineAlignment(gp::StringAlignmentCenter);
     fmt.SetTrimming(gp::StringTrimmingEllipsisCharacter);
-    auto translated = i18n::tr(s);
-    gr.DrawString(translated.c_str(), -1, &f, r, &fmt, &brush);
+    gr.DrawString(s.c_str(), -1, &f, r, &fmt, &brush);
 }
 int visibleTools(int height) {
     return collapsed ? 0 : std::max(1, std::min<int>(order.size(), (height - 116) / 38));
@@ -676,22 +675,22 @@ int atTool(int y, int height) {
 }
 void menu(HWND h, int selectedTool) {
     HMENU m = CreatePopupMenu();
-    AppendMenuW(m, MF_STRING, 100, collapsed ? i18n::text(L"Expand toolbar") : i18n::text(L"Collapse toolbar"));
-    AppendMenuW(m, MF_STRING, 101, leftDock ? i18n::text(L"Dock on right") : i18n::text(L"Dock on left"));
+    AppendMenuW(m, MF_STRING, 100, collapsed ? L"Expand toolbar" : L"Collapse toolbar");
+    AppendMenuW(m, MF_STRING, 101, leftDock ? L"Dock on right" : L"Dock on left");
     AppendMenuW(m, MF_STRING | (stockBar ? 0 : MF_GRAYED), 102,
-                nativeControls ? i18n::text(L"Hide Android emulator controls") : i18n::text(L"Show Android emulator controls"));
-    AppendMenuW(m, MF_STRING, ClosePhoneView, i18n::text(L"Close phone view (Android keeps running)"));
-    AppendMenuW(m, MF_STRING, WindowScaling, i18n::text(L"Window scaling"));
-    AppendMenuW(m, MF_STRING, Rotate, i18n::text(L"Rotate phone manually"));
+                nativeControls ? L"Hide Android emulator controls" : L"Show Android emulator controls");
+    AppendMenuW(m, MF_STRING, ClosePhoneView, L"Close phone view (Android keeps running)");
+    AppendMenuW(m, MF_STRING, WindowScaling, L"Window scaling");
+    AppendMenuW(m, MF_STRING, Rotate, L"Rotate phone manually");
     if (selectedTool >= 0) {
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(m, MF_STRING | (selectedTool == 0 ? MF_GRAYED : 0), 103, i18n::text(L"Move button up"));
+        AppendMenuW(m, MF_STRING | (selectedTool == 0 ? MF_GRAYED : 0), 103, L"Move button up");
         AppendMenuW(m, MF_STRING | (selectedTool + 1 == static_cast<int>(order.size()) ? MF_GRAYED : 0), 104,
-                    i18n::text(L"Move button down"));
+                    L"Move button down");
     }
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     for (auto &t : tools)
-        AppendMenuW(m, MF_STRING, t.action, i18n::text(t.name));
+        AppendMenuW(m, MF_STRING, t.action, (t.name));
     POINT p;
     GetCursorPos(&p);
     int result = TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY, p.x, p.y, 0, h, nullptr);
@@ -795,11 +794,11 @@ void drawEditor(gp::Graphics &gr, int w, int h) {
     std::lock_guard<std::mutex> g(lock);
     gp::SolidBrush card{gp::Color(0xf0171a2a)};
     art::fillRound(gr, gp::RectF(8, 8, static_cast<float>(w) - 16, 76), 14, card);
-    drawText(gr, i18n::text(L"VELOX  /  CONTROL STUDIO"), gp::RectF(12, 14, static_cast<float>(w) - 24, 24), 15, 0xffbdadff, true);
+    drawText(gr, L"VELOX  /  CONTROL STUDIO", gp::RectF(12, 14, static_cast<float>(w) - 24, 24), 15, 0xffbdadff, true);
     drawText(gr,
-             choosingKey   ? i18n::text(L"Press a key · Alt/Win/Esc/F8/F10 reserved")
-             : choosingEnd ? i18n::text(L"Click the swipe destination")
-                           : i18n::text(L"Click to add · Drag to position · Right-click for options"),
+             choosingKey   ? L"Press a key · Alt/Win/Esc/F8/F10 reserved"
+             : choosingEnd ? L"Click the swipe destination"
+                           : L"Click to add · Drag to position · Right-click for options",
              gp::RectF(12, 42, static_cast<float>(w) - 24, 30), 11, C_TEXT);
     for (size_t i = 0; i < current.bindings.size(); i++) {
         auto &b = current.bindings[i];
@@ -827,34 +826,34 @@ void drawEditor(gp::Graphics &gr, int w, int h) {
                  gp::RectF(x - 30, y - 20, 60, 40), 11, C_TEXT, true);
     }
     art::fillRound(gr, gp::RectF(8, static_cast<float>(h) - 52, static_cast<float>(w) - 16, 44), 12, card);
-    drawText(gr, i18n::text(L"Esc / F10: save and close  ·  Changes save automatically"),
+    drawText(gr, L"Esc / F10: save and close  ·  Changes save automatically",
              gp::RectF(12, static_cast<float>(h) - 48, static_cast<float>(w) - 24, 36), 11, C_TEXT);
 }
 void editorMenu(HWND h) {
     std::lock_guard<std::mutex> g(lock);
     HMENU m = CreatePopupMenu();
-    AppendMenuW(m, MF_STRING, 1, i18n::text(L"Add tap binding"));
-    AppendMenuW(m, MF_STRING, 2, i18n::text(L"Add WASD joystick"));
-    AppendMenuW(m, MF_STRING, 3, i18n::text(L"Add swipe binding"));
-    AppendMenuW(m, MF_STRING, 4, i18n::text(L"Add mouse aim (F8)"));
-    AppendMenuW(m, MF_STRING, 20, i18n::text(L"Add controller left stick"));
-    AppendMenuW(m, MF_STRING, 21, i18n::text(L"Add controller right stick"));
+    AppendMenuW(m, MF_STRING, 1, L"Add tap binding");
+    AppendMenuW(m, MF_STRING, 2, L"Add WASD joystick");
+    AppendMenuW(m, MF_STRING, 3, L"Add swipe binding");
+    AppendMenuW(m, MF_STRING, 4, L"Add mouse aim (F8)");
+    AppendMenuW(m, MF_STRING, 20, L"Add controller left stick");
+    AppendMenuW(m, MF_STRING, 21, L"Add controller right stick");
     HMENU pads = CreatePopupMenu();
     for (int i = 0; i < controllers::Count; i++)
         AppendMenuW(pads, MF_STRING, 100 + i, controllers::buttonName(i));
-    AppendMenuW(m, MF_POPUP, reinterpret_cast<UINT_PTR>(pads), i18n::text(L"Add controller button"));
+    AppendMenuW(m, MF_POPUP, reinterpret_cast<UINT_PTR>(pads), L"Add controller button");
     if (selected >= 0) {
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(m, MF_STRING, 5, i18n::text(L"Change keyboard binding"));
-        AppendMenuW(m, MF_STRING, 6, i18n::text(L"Bind left mouse button"));
-        AppendMenuW(m, MF_STRING, 7, i18n::text(L"Bind right mouse button"));
+        AppendMenuW(m, MF_STRING, 5, L"Change keyboard binding");
+        AppendMenuW(m, MF_STRING, 6, L"Bind left mouse button");
+        AppendMenuW(m, MF_STRING, 7, L"Bind right mouse button");
         if (current.bindings[selected].kind == Kind::Swipe)
-            AppendMenuW(m, MF_STRING, 8, i18n::text(L"Set swipe destination"));
-        AppendMenuW(m, MF_STRING, 9, i18n::text(L"Delete binding"));
+            AppendMenuW(m, MF_STRING, 8, L"Set swipe destination");
+        AppendMenuW(m, MF_STRING, 9, L"Delete binding");
     }
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING, 10, current.enabled ? i18n::text(L"Disable mapped controls") : i18n::text(L"Enable mapped controls"));
-    AppendMenuW(m, MF_STRING, 11, i18n::text(L"Save and close"));
+    AppendMenuW(m, MF_STRING, 10, current.enabled ? L"Disable mapped controls" : L"Enable mapped controls");
+    AppendMenuW(m, MF_STRING, 11, L"Save and close");
     POINT p;
     GetCursorPos(&p);
     POINT local = p;
@@ -1111,7 +1110,7 @@ void findWindows() {
             wchar_t cls[80]{}, title[160]{};
             GetClassNameW(w, cls, 80);
             GetWindowTextW(w, title, 160);
-            if (wcsncmp(cls, L"Qt", 2) != 0 || (wcscmp(title, i18n::text(L"Emulator")) != 0 && wcscmp(title, L"Android Emulator") != 0))
+            if (wcsncmp(cls, L"Qt", 2) != 0 || (wcscmp(title, L"Emulator") != 0 && wcscmp(title, L"Android Emulator") != 0))
                 return TRUE;
             RECT r{};
             if (!GetWindowRect(w, &r))
@@ -1230,7 +1229,7 @@ std::wstring keyName(int key) {
     wchar_t name[64];
     if (GetKeyNameTextW(code << 16, name, 64))
         return name;
-    return i18n::text(L"Key ") + std::to_wstring(key);
+    return L"Key " + std::to_wstring(key);
 }
 Profile profile() {
     std::lock_guard<std::mutex> g(lock);
@@ -1314,8 +1313,8 @@ void selectProfile(const std::wstring &package, bool landscape) {
     current.package = package;
     current.landscape = landscape;
     current = readProfile(package, landscape);
-    message = current.bindings.empty() ? i18n::text(L"No bindings yet. Open Control Studio to add them.")
-                                       : i18n::text(L"Controls loaded for this game.");
+    message = current.bindings.empty() ? L"No bindings yet. Open Control Studio to add them."
+                                       : L"Controls loaded for this game.";
 }
 
 namespace {
@@ -1503,7 +1502,7 @@ bool undoImport(const Report &report) {
         layoutNeed(!editingNow, "Close Control Studio before undoing an import.");
         cancel();
         revertLayoutJournal(layoutJournal());
-        report(i18n::text(L"Previous game setup restored. Import history is kept."), false);
+        report(L"Previous game setup restored. Import history is kept.", false);
         return true;
     } catch (const std::exception &e) {
         report(widen(e.what()), true);
@@ -1534,7 +1533,7 @@ bool exportLayout(const std::wstring &package, const std::wstring &file, const R
         parseLayout(fresh);
         layoutNeed(MoveFileExW(fresh.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH),
                    "Couldn't publish the controls file.");
-        report(i18n::text(L"Controls and game preset exported. No accounts or device IDs are included."), false);
+        report(L"Controls and game preset exported. No accounts or device IDs are included.", false);
         return true;
     } catch (const std::exception &e) {
         report(widen(e.what()), true);
@@ -1607,7 +1606,7 @@ bool importLayout(const std::wstring &file, const std::wstring &expectedPackage,
         presets::invalidate();
         if (current.package == layout.package)
             current = layout.profiles[current.landscape ? 1 : 0];
-        report(i18n::text(L"Controls imported. Previous layouts are kept in layout-history."), false);
+        report(L"Controls imported. Previous layouts are kept in layout-history.", false);
         return true;
     } catch (const std::exception &e) {
         report(widen(e.what()), true);
@@ -1783,7 +1782,7 @@ void tick() {
         height = collapsed ? static_cast<int>(114 * scale)
                            : std::min<int>(static_cast<int>(r.bottom - r.top), static_cast<int>((116 + tools.size() * 38) * scale));
     if (!bar) {
-        bar = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"VeloxToolbar", i18n::text(L"Velox controls"), WS_POPUP, 0, 0, width,
+        bar = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"VeloxToolbar", L"Velox controls", WS_POPUP, 0, 0, width,
                               height, emu, nullptr, GetModuleHandleW(nullptr), nullptr);
         BOOL dark = TRUE;
         DwmSetWindowAttribute(bar, 20, &dark, sizeof(dark));
@@ -1816,7 +1815,6 @@ void tick() {
     static std::wstring tooltipLayout;
     std::wstring nextLayout = std::to_wstring(width) + L":" + std::to_wstring(height) + L":" + (collapsed ? L"1" : L"0");
     nextLayout += recording() ? L":recording" : L":idle";
-    nextLayout += L":" + std::to_wstring(i18n::language());
     for (int i : order)
         nextLayout += L":" + std::to_wstring(i);
     if (!tip) {
@@ -1845,9 +1843,9 @@ void tick() {
             t.uFlags = TTF_SUBCLASS | TTF_TRANSPARENT;
             int top = i == -1 ? 28 : 76 + i * 38;
             t.rect = {0, static_cast<LONG>(top * scale), width, static_cast<LONG>((top + (i == -1 ? 46 : 36)) * scale)};
-            t.lpszText = const_cast<wchar_t *>(i18n::text(i == -1  ? i18n::text(L"Click to collapse · Right-click to customize")
-                                                          : i == n ? i18n::text(L"More controls")
-                                                          : tools[order[i]].action == Record && recording() ? i18n::text(L"Stop recording")
+            t.lpszText = const_cast<wchar_t *>((i == -1  ? L"Click to collapse · Right-click to customize"
+                                                          : i == n ? L"More controls"
+                                                          : tools[order[i]].action == Record && recording() ? L"Stop recording"
                                                                                                             : tools[order[i]].name));
             SendMessageW(tip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&t));
         }
@@ -1857,7 +1855,7 @@ void tick() {
         close.uId = tools.size() + 3;
         close.uFlags = TTF_SUBCLASS | TTF_TRANSPARENT;
         close.rect = {0, 0, width, static_cast<LONG>(28 * scale)};
-        close.lpszText = const_cast<wchar_t *>(i18n::text(L"Close phone view (Android keeps running)"));
+        close.lpszText = const_cast<wchar_t *>(L"Close phone view (Android keeps running)");
         SendMessageW(tip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&close));
     }
     if (stockBar && !nativeControls && IsWindowVisible(stockBar)) {

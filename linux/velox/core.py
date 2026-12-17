@@ -54,8 +54,8 @@ def memory_mib(choice: int) -> int:
     return max(2560, choice * 1024)
 
 
-def memory_label(choice: int, language="en") -> str:
-    return ("2,5" if language == "de" else "2.5") if choice == 2 else str(choice)
+def memory_label(choice: int) -> str:
+    return "2.5" if choice == 2 else str(choice)
 
 
 RATES = (30, 60, 90, 120, 144)
@@ -265,7 +265,6 @@ class Settings:
     boot_style: int = 0
     cursor: int = 0
     number: str = ""
-    language: str = "en"
     background_rate: int = 0
     background_mute: bool = False
     ui_percent: int = 0
@@ -296,11 +295,8 @@ class Settings:
             or result.cursor not in range(11)
         ):
             raise VeloxError("Unsupported appearance preference.")
-        if not re.fullmatch(r"\+?[0-9]{0,20}", result.number) or result.language not in (
-            "en",
-            "de",
-        ):
-            raise VeloxError("Invalid language or phone number.")
+        if not re.fullmatch(r"\+?[0-9]{0,20}", result.number):
+            raise VeloxError("Invalid phone number.")
         if result.background_rate not in (0, 15, 30, 60):
             result.background_rate = 0
         if result.ui_percent and not 75 <= result.ui_percent <= 300:

@@ -23,7 +23,7 @@ final class Design {
     }
     static TextView text(Context c, String s, int size, int color, boolean bold) {
         TextView t = new TextView(c);
-        t.setText(Strings.text(c,s));
+        t.setText(s);
         t.setTextColor(color);
         t.setTextSize(size);
         if (bold)
@@ -105,7 +105,7 @@ final class Design {
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         SettingsButton(Context context, Runnable action) {
             super(context);
-            setContentDescription(Strings.text(context, "Settings"));
+            setContentDescription("Settings");
             setFocusable(true);
             setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x338b6cff), shape(CARD, dp(context, 16)), null));
             setOnClickListener(view -> action.run());

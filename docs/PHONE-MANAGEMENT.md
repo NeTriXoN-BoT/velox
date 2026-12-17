@@ -1,6 +1,6 @@
 # Your phones, your setup
 
-[Deutsch](PHONE-MANAGEMENT.de.md) · [Back to Velox](../README.md)
+[Back to Velox](../README.md)
 
 Open **Instances → Manage** on a phone. Names, storage and copies belong to that phone; Android's shared SDK remains separate.
 

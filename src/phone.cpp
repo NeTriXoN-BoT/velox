@@ -141,11 +141,11 @@ std::wstring dataFolder() {
 const std::vector<Display> &displays() {
     static const std::vector<Display> list = {
         {L"hdplus", L"HD+", L"720 × 1600", 720, 1600, 280},
-        {L"fhd", i18n::text(L"Full HD"), L"1080 × 1920", 1080, 1920, 420},
-        {L"fhdplus", i18n::text(L"Full HD+"), L"1080 × 2400", 1080, 2400, 420},
-        {L"qhdplus", i18n::text(L"Quad HD+"), L"1440 × 3200", 1440, 3200, 560},
-        {L"fold", i18n::text(L"Foldable"), L"1840 × 2208", 1840, 2208, 420},
-        {L"tablet", i18n::text(L"Tablet"), L"1600 × 2560", 1600, 2560, 320},
+        {L"fhd", L"Full HD", L"1080 × 1920", 1080, 1920, 420},
+        {L"fhdplus", L"Full HD+", L"1080 × 2400", 1080, 2400, 420},
+        {L"qhdplus", L"Quad HD+", L"1440 × 3200", 1440, 3200, 560},
+        {L"fold", L"Foldable", L"1840 × 2208", 1840, 2208, 420},
+        {L"tablet", L"Tablet", L"1600 × 2560", 1600, 2560, 320},
     };
     return list;
 }
@@ -317,9 +317,9 @@ void refreshHost(HWND window) {
 std::wstring hostSummary() {
     const HostInfo &h = host();
     std::wstring s = h.cpu.empty() ? L"CPU" : h.cpu;
-    s += L"  ·  " + std::to_wstring(h.cores) + i18n::text(L" cores / ") + std::to_wstring(h.threads) + i18n::text(L" threads  ·  ") +
+    s += L"  ·  " + std::to_wstring(h.cores) + L" cores / " + std::to_wstring(h.threads) + L" threads  ·  " +
          std::to_wstring(h.ramGB) + L" GB";
-    s += L"  ·  " + (h.softwareGpu ? std::wstring(i18n::text(L"Software graphics")) : h.gpu);
+    s += L"  ·  " + (h.softwareGpu ? std::wstring(L"Software graphics") : h.gpu);
     s += L"  ·  " + std::to_wstring(h.monitorW) + L" × " + std::to_wstring(h.monitorH) + L"  ·  " + std::to_wstring(h.monitorHz) + L" Hz";
     return s;
 }
@@ -362,7 +362,7 @@ int memoryMiB(const Settings &s) {
     return std::max(2560, memoryFor(s) * 1024);
 }
 std::wstring memoryLabel(int choice) {
-    return choice == 2 ? (i18n::language() == 1 ? L"2,5" : L"2.5") : std::to_wstring(choice);
+    return choice == 2 ? L"2.5" : std::to_wstring(choice);
 }
 bool memoryAllowed(int gb) {
     return gb == 0 || (std::find(memoryChoices().begin(), memoryChoices().end(), gb) != memoryChoices().end() &&
@@ -532,7 +532,6 @@ void loadFrom(Settings &s, const wchar_t *sec) {
     s.bootStyle = std::clamp(readIntIn(sec, L"bootstyle", 0), 0, 5);
     s.cursor = std::clamp(readIntIn(sec, L"cursor", 0), 0, static_cast<int>(art::cursorNames().size()) - 1);
     s.number = readStr(sec, L"number");
-    s.language = readIntIn(sec, L"language", 0) == 1 ? 1 : 0;
     s.backgroundRate = readIntIn(sec, L"backgroundfps", 0);
     if (s.backgroundRate != 15 && s.backgroundRate != 30 && s.backgroundRate != 60)
         s.backgroundRate = 0;
@@ -567,7 +566,7 @@ void saveTo(const Settings &s, const wchar_t *sec) {
     writeStr(sec, L"bootstyle", std::to_wstring(s.bootStyle));
     writeStr(sec, L"cursor", std::to_wstring(s.cursor));
     writeStr(sec, L"number", s.number);
-    writeStr(sec, L"language", std::to_wstring(s.language));
+    WritePrivateProfileStringW(sec, L"language", nullptr, iniPath().c_str()); // Velox is English-only
     writeStr(sec, L"backgroundfps", std::to_wstring(s.backgroundRate));
     writeStr(sec, L"backgroundmute", b(s.backgroundMute));
     writeStr(sec, L"uiscale", std::to_wstring(s.uiPercent));
@@ -581,7 +580,6 @@ void loadSettings(Settings &s, bool &firstRun) {
     if (firstRun) {
         s = recommended();
         s.autoStart = true;
-        s.language = readIntIn(L"launcher", L"language", PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_GERMAN ? 1 : 0) == 1 ? 1 : 0;
         // Keep what the older launcher already knew.
         s.number = readStr(L"phone", L"number");
         if (!validPhoneNumber(s.number))
@@ -893,14 +891,14 @@ bool migrateImage(std::wstring &error) {
     std::string currentBuild = exists(marker) ? firstLine(marker) : std::string();
     if (!currentBuild.empty() && currentBuild != LEGACY_IMAGE_INCREMENTAL) {
         // Disks that belong to some other build: leave them exactly as they are.
-        error = i18n::text(L"This phone's disks don't match its Android image, so the Android update wasn't applied.");
+        error = L"This phone's disks don't match its Android image, so the Android update wasn't applied.";
         return false;
     }
     std::ifstream in{std::filesystem::path(config), std::ios::binary};
     std::string original((std::istreambuf_iterator<char>(in)), {});
     in.close();
     if (original.empty()) {
-        error = i18n::text(L"Couldn't save the phone's settings (config.ini).");
+        error = L"Couldn't save the phone's settings (config.ini).";
         return false;
     }
     std::string updated;
@@ -919,7 +917,7 @@ bool migrateImage(std::wstring &error) {
         updated += "image.sysdir.1=" + narrow(IMAGE_DIR) + "\\\r\n";
     distrustSnapshot(); // a quick-boot snapshot of the old system must never be resumed
     if (!net::writeFile(config, updated.data(), updated.size())) {
-        error = i18n::text(L"Couldn't save the phone's settings (config.ini).");
+        error = L"Couldn't save the phone's settings (config.ini).";
         return false;
     }
     if (!currentBuild.empty()) {
@@ -927,7 +925,7 @@ bool migrateImage(std::wstring &error) {
         if (!net::writeFile(marker, build.data(), build.size())) {
             // Never leave the new image with the old marker: that combination resets the disks.
             net::writeFile(config, original.data(), original.size());
-            error = i18n::text(L"Couldn't update the phone's Android build marker. Nothing was changed.");
+            error = L"Couldn't update the phone's Android build marker. Nothing was changed.";
             return false;
         }
     }
@@ -1690,7 +1688,7 @@ bool prepareAndroidConfig(std::wstring &error) {
         if (parent.empty())
             parent = envVar(L"USERPROFILE");
         if (parent.empty()) {
-            error = i18n::text(L"The Android user profile folder couldn't be found.");
+            error = L"The Android user profile folder couldn't be found.";
             return false;
         }
         user = parent + L"\\.android";
@@ -1706,14 +1704,14 @@ bool prepareAndroidConfig(std::wstring &error) {
                                   FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
         if (file == INVALID_HANDLE_VALUE) {
             error =
-                i18n::text(L"Can't write Android configuration in ") + directory + i18n::text(L". Choose a writable Android user folder.");
+                L"Can't write Android configuration in " + directory + L". Choose a writable Android user folder.";
             return false;
         }
         CloseHandle(file);
     }
     if (!SetEnvironmentVariableW(L"ANDROID_USER_HOME", user.c_str()) ||
         !SetEnvironmentVariableW(L"ANDROID_EMULATOR_HOME", emulator.c_str())) {
-        error = i18n::text(L"The Android configuration folders couldn't be selected.");
+        error = L"The Android configuration folders couldn't be selected.";
         return false;
     }
     return true;
@@ -1890,20 +1888,20 @@ bool repairStartup(const Settings &settings, const Report &report) {
         return false;
     }
     if (!goodSdk(paths().sdk)) {
-        report(i18n::text(L"Android tools could not be verified. Choose a Google-signed SDK on the Phone page."), true);
+        report(L"Android tools could not be verified. Choose a Google-signed SDK on the Phone page.", true);
         return false;
     }
     if (!exists(paths().avdDir + L"\\userdata-qemu.img") && !exists(paths().avdDir + L"\\userdata-qemu.img.qcow2")) {
-        report(i18n::text(L"Phone disks are missing. Restore a verified Vault backup before starting."), true);
+        report(L"Phone disks are missing. Restore a verified Vault backup before starting.", true);
         return false;
     }
     if (!writeConfig(settings)) {
-        report(i18n::text(L"Couldn't save the phone's settings (config.ini)."), true);
+        report(L"Couldn't save the phone's settings (config.ini).", true);
         return false;
     }
     distrustSnapshot();
     instances::failure(L"");
-    report(i18n::text(L"Startup repaired. The next start uses a full boot; apps and saves are kept."), false);
+    report(L"Startup repaired. The next start uses a full boot; apps and saves are kept.", false);
     return true;
 }
 void start(const Settings &requested, const Report &report) {
@@ -1921,7 +1919,7 @@ void start(const Settings &requested, const Report &report) {
     g_session++;
     boot.progress = 0;
     boot.done = false;
-    boot.set(0.02f, i18n::text(L"Starting the emulator"));
+    boot.set(0.02f, L"Starting the emulator");
     boot.active = true;
     auto fail = [&](const std::wstring &msg) {
         boot.active = false;
@@ -1945,13 +1943,13 @@ void start(const Settings &requested, const Report &report) {
             forgetRunning();
             instances::stopped();
         }
-        report(i18n::text(L"Startup cancelled. Your phone data is kept."), false);
+        report(L"Startup cancelled. Your phone data is kept.", false);
         return true;
     };
     if (cancelled())
         return;
     if (!validPhoneNumber(s.number))
-        return fail(i18n::text(L"The phone number must contain digits and an optional leading + (up to 20 characters)."));
+        return fail(L"The phone number must contain digits and an optional leading + (up to 20 characters).");
     std::wstring configurationError;
     if (!prepareAndroidConfig(configurationError))
         return fail(configurationError);
@@ -1959,17 +1957,17 @@ void start(const Settings &requested, const Report &report) {
     if (!migrateImage(configurationError))
         return fail(configurationError);
     if (wasLegacy && !imageUpdateNeeded())
-        report(i18n::text(L"Android was updated for game compatibility. Apps, accounts and saves are kept."), false);
+        report(L"Android was updated for game compatibility. Apps, accounts and saves are kept.", false);
     if (!writeConfig(s))
-        return fail(i18n::text(L"Couldn't save the phone's settings (config.ini)."));
+        return fail(L"Couldn't save the phone's settings (config.ini).");
     if (s.root && rootOutdated()) {
         // Root patched for the previous Android build can't boot this one. Don't get stuck.
         s.root = false;
         running.root = false;
-        report(i18n::text(L"Android was updated, so the phone starts without root. Use Set up root on the Phone page again."), true);
+        report(L"Android was updated, so the phone starts without root. Use Set up root on the Phone page again.", true);
     }
     if (s.root && !rootReady())
-        return fail(i18n::text(L"Root isn't set up yet. Start the phone without root and use Set up root."));
+        return fail(L"Root isn't set up yet. Start the phone without root and use Set up root.");
     std::wstring sig = signature(s);
     bool resume = s.quickBoot && snapshotTrusted(sig) && exists(g_paths.avdDir + L"\\snapshots\\default_boot\\snapshot.pb");
     // Until the emulator saves cleanly at the end, the snapshot can't be trusted: if the session
@@ -2009,7 +2007,7 @@ void start(const Settings &requested, const Report &report) {
         SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
         HANDLE logFile = openLogForStart(sa);
         if (logFile == INVALID_HANDLE_VALUE)
-            return fail(i18n::text(L"Couldn't open a private emulator log. Check the Velox data folder and remove linked log files."));
+            return fail(L"Couldn't open a private emulator log. Check the Velox data folder and remove linked log files.");
         HANDLE nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr);
         SetEnvironmentVariableW(L"ANDROID_SDK_ROOT", g_paths.sdk.c_str());
         SetEnvironmentVariableW(L"ANDROID_AVD_HOME", g_paths.avdHome.c_str());
@@ -2022,7 +2020,7 @@ void start(const Settings &requested, const Report &report) {
         if (nul != INVALID_HANDLE_VALUE)
             CloseHandle(nul);
         if (!ok)
-            return fail(i18n::text(L"Couldn't start the emulator."));
+            return fail(L"Couldn't start the emulator.");
         CloseHandle(pi.hThread);
         if (g_emuProcess)
             CloseHandle(g_emuProcess);
@@ -2030,9 +2028,9 @@ void start(const Settings &requested, const Report &report) {
         g_launchedPid = pi.dwProcessId;
         if (!instances::started(pi.dwProcessId, g_paths.sdk, g_port.load())) {
             hardKill();
-            return fail(i18n::text(L"Couldn't record this phone's ownership. Free disk space and check the Velox data folder."));
+            return fail(L"Couldn't record this phone's ownership. Free disk space and check the Velox data folder.");
         }
-        report(resume ? i18n::text(L"Resuming where you left off…") : i18n::text(L"Starting Android (full boot)…"), false);
+        report(resume ? L"Resuming where you left off…" : L"Starting Android (full boot)…", false);
 
         ULONGLONG t0 = GetTickCount64();
         float expected = resume ? 5.f : static_cast<float>(lastBootSeconds());
@@ -2047,17 +2045,17 @@ void start(const Settings &requested, const Report &report) {
                 (logSize.nFileSizeHigh || logSize.nFileSizeLow > (16u << 20))) {
                 hardKill();
                 return fail(
-                    i18n::text(L"The emulator repeatedly failed while starting and was stopped to limit its log. Check emulator.log."));
+                    L"The emulator repeatedly failed while starting and was stopped to limit its log. Check emulator.log.");
             }
             if (WaitForSingleObject(g_emuProcess, 0) == WAIT_OBJECT_0) {
                 std::wstring why = logProblem();
-                return fail(why.empty() ? i18n::text(L"The emulator closed while starting.") : i18n::text(L"The emulator stopped: ") + why);
+                return fail(why.empty() ? L"The emulator closed while starting." : L"The emulator stopped: " + why);
             }
             float timePart = 1.f - std::exp(-2.2f * el / expected);
             if (!online)
-                boot.set(0.04f + 0.36f * timePart, resume ? i18n::text(L"Loading your phone") : i18n::text(L"Starting Android"));
+                boot.set(0.04f + 0.36f * timePart, resume ? L"Loading your phone" : L"Starting Android");
             else
-                boot.set(std::max(0.45f, 0.06f + 0.88f * timePart), resume ? L"Waking up" : i18n::text(L"Loading apps and services"));
+                boot.set(std::max(0.45f, 0.06f + 0.88f * timePart), resume ? L"Waking up" : L"Loading apps and services");
             if (tick % 3 == 0 && el > 1.f) {
                 std::string st = adb(L"get-state", 2500);
                 online = st == "device";
@@ -2070,22 +2068,22 @@ void start(const Settings &requested, const Report &report) {
             }
             if (!resume && el > 240.f) {
                 hardKill();
-                return fail(i18n::text(L"The phone took too long to start and was stopped. Use Startup repair in Recovery."));
+                return fail(L"The phone took too long to start and was stopped. Use Startup repair in Recovery.");
             }
         }
         if (stuck) {
             // A snapshot that doesn't wake up: throw it away and boot normally.
-            report(i18n::text(L"Instant start got stuck, doing a full boot instead…"), false);
+            report(L"Instant start got stuck, doing a full boot instead…", false);
             hardKill();
             resume = false;
             boot.progress = 0;
-            boot.set(0.02f, i18n::text(L"Starting Android"));
+            boot.set(0.02f, L"Starting Android");
             continue;
         }
         if (cancelled())
             return;
         float took = (GetTickCount64() - t0) / 1000.f;
-        boot.set(0.97f, i18n::text(L"Applying your settings"));
+        boot.set(0.97f, L"Applying your settings");
         const int requestedCpu = coresFor(s);
         const int presentCpu = cpuListCount(adb(L"shell cat /sys/devices/system/cpu/present", 3000));
         observeCpuCapability(requestedCpu, presentCpu);
@@ -2102,22 +2100,22 @@ void start(const Settings &requested, const Report &report) {
         boot.set(1.f, L"Ready");
         boot.done = true;
         wchar_t buf[128];
-        swprintf(buf, std::size(buf), i18n::text(L"Ready in %.1f s"), took);
+        swprintf(buf, std::size(buf), L"Ready in %.1f s", took);
         if (g_autoSoftware.load())
-            report(i18n::text(L"Software graphics fallback: temporarily using 30 Hz. Your preferred refresh rate is kept."), false);
+            report(L"Software graphics fallback: temporarily using 30 Hz. Your preferred refresh rate is kept.", false);
         else if (presentCpu > 0 && presentCpu < requestedCpu)
-            report(i18n::text(L"Android limited this phone to ") + std::to_wstring(presentCpu) +
-                       i18n::text(L" CPU cores. Unsupported choices are now disabled."),
+            report(L"Android limited this phone to " + std::to_wstring(presentCpu) +
+                       L" CPU cores. Unsupported choices are now disabled.",
                    false);
         else if (imageUpdateNeeded())
             report(std::wstring(buf) + L"  ·  " +
-                       i18n::text(L"Games may crash on this Android build. Get the Android game update on the Updates page."),
+                       L"Games may crash on this Android build. Get the Android game update on the Updates page.",
                    false);
         else
             report(buf, false);
         return;
     }
-    fail(i18n::text(L"The phone couldn't start."));
+    fail(L"The phone couldn't start.");
 }
 
 namespace {
@@ -2150,7 +2148,7 @@ void stop(const Report &report) {
     setPriority(false);
     backgroundTick(nullptr, true);
     bool saving = running.quickBoot;
-    report(saving ? i18n::text(L"Saving your phone so it starts instantly next time…") : i18n::text(L"Closing…"), false);
+    report(saving ? L"Saving your phone so it starts instantly next time…" : L"Closing…", false);
     Found f = scan(true);
     // Flush guest writes before the emulator closes its writable disk overlays.
     // This also makes a subsequent cold backup include recently saved app data.
@@ -2189,12 +2187,12 @@ void stop(const Report &report) {
                 static_cast<LPARAM>(f.qemu));
         }
         if (el >= 150) {
-            report(i18n::text(L"The emulator isn't closing. Close its window, or restart the PC if it stays stuck."), true);
+            report(L"The emulator isn't closing. Close its window, or restart the PC if it stays stuck.", true);
             state = State::Running;
             return;
         }
         if (el % 2 == 0 && el > 2 && saving)
-            report(i18n::text(L"Saving your phone… ") + std::to_wstring(el) + L" s", false);
+            report(L"Saving your phone… " + std::to_wstring(el) + L" s", false);
     }
     closeWrapper();
     finishStop(true);
@@ -2317,12 +2315,12 @@ bool sendExpansion(const std::wstring &path, std::wstring package, const Report 
         if (package.empty())
             package = match[1].str();
         else if (package != match[1].str()) {
-            report(i18n::text(L"This OBB file belongs to a different app than the bundle."), true);
+            report(L"This OBB file belongs to a different app than the bundle.", true);
             return false;
         }
     }
     if (!androidPackage(package)) {
-        report(i18n::text(L"OBB files need a name like main.123.com.example.game.obb, or must come with their app bundle."), true);
+        report(L"OBB files need a name like main.123.com.example.game.obb, or must come with their app bundle.", true);
         return false;
     }
     std::wstring directory = L"/sdcard/Android/obb/" + package;
@@ -2331,8 +2329,8 @@ bool sendExpansion(const std::wstring &path, std::wstring package, const Report 
     std::string output;
     DWORD exitCode = run(adbExe() + L" -s " + serial() + L" push " + q(path) + L" " + q(directory + L"/" + name), &output, 600000);
     if (exitCode != 0) {
-        report(i18n::text(L"Couldn't copy ") + name + L" to Android/obb/" + package +
-                   i18n::text(L". Check the phone's free space and storage access."),
+        report(L"Couldn't copy " + name + L" to Android/obb/" + package +
+                   L". Check the phone's free space and storage access.",
                true);
         return false;
     }
@@ -2368,7 +2366,7 @@ bool installBundle(const std::wstring &path, const Report &report) {
             return false;
         std::wstring script = (temporary.directory / L"import.ps1").wstring();
         if (!extractResource(204, script)) {
-            report(i18n::text(L"The package importer is missing from this build."), true);
+            report(L"The package importer is missing from this build.", true);
             return false;
         }
         report(L"Opening " + fileName(path) + L"…", false);
@@ -2378,7 +2376,7 @@ bool installBundle(const std::wstring &path, const Report &report) {
                              q(path) + L" -Destination " + q(temporary.directory.wstring()),
                          &output, 600000);
         if (code != 0 || output.find("velox-import-ok") == std::string::npos) {
-            report(i18n::text(L"Couldn't open this app bundle. ") + widen(trim(output)), true);
+            report(L"Couldn't open this app bundle. " + widen(trim(output)), true);
             return false;
         }
         struct Apk {
@@ -2401,13 +2399,13 @@ bool installBundle(const std::wstring &path, const Report &report) {
                 obbs.push_back((temporary.directory / widen(part[1])).wstring());
         }
         if (apks.empty()) {
-            report(i18n::text(L"This bundle contains no installable APK files."), true);
+            report(L"This bundle contains no installable APK files.", true);
             return false;
         }
         auto supported = fields(adb(L"shell getprop ro.product.cpu.abilist", 5000), ',');
         int api = atoi(adb(L"shell getprop ro.build.version.sdk", 5000).c_str());
         if (api <= 0 || supported.empty()) {
-            report(i18n::text(L"Android isn't ready to install apps yet."), true);
+            report(L"Android isn't ready to install apps yet.", true);
             return false;
         }
         auto compatible = [&](const Apk &apk) {
@@ -2436,11 +2434,11 @@ bool installBundle(const std::wstring &path, const Report &report) {
                 ambiguous = true;
         }
         if (base < 0) {
-            report(i18n::text(L"This bundle has no base APK compatible with this phone's Android version and CPU."), true);
+            report(L"This bundle has no base APK compatible with this phone's Android version and CPU.", true);
             return false;
         }
         if (ambiguous) {
-            report(i18n::text(L"This bundle contains several standalone app variants. Use a universal APK or a split APK bundle."), true);
+            report(L"This bundle contains several standalone app variants. Use a universal APK or a split APK bundle.", true);
             return false;
         }
         std::string preferredAbi;
@@ -2469,7 +2467,7 @@ bool installBundle(const std::wstring &path, const Report &report) {
                 if (i == static_cast<size_t>(base) || apk.split.empty() || !compatible(apk))
                     continue;
                 if (apk.package != apks[base].package) {
-                    report(i18n::text(L"The bundle mixes files from different apps."), true);
+                    report(L"The bundle mixes files from different apps.", true);
                     return false;
                 }
                 if (!preferredAbi.empty() && !apk.abis.empty() && !apk.abis[0].empty() &&
@@ -2495,7 +2493,7 @@ bool installBundle(const std::wstring &path, const Report &report) {
         std::string session =
             open != std::string::npos && close != std::string::npos ? sessionOutput.substr(open + 1, close - open - 1) : "";
         if (session.empty() || session.find_first_not_of("0123456789") != std::string::npos) {
-            report(i18n::text(L"Android couldn't start the installation: ") + widen(sessionOutput), true);
+            report(L"Android couldn't start the installation: " + widen(sessionOutput), true);
             return false;
         }
         std::wstring remote = L"/data/local/tmp/velox-install-" + widen(session);
@@ -2530,18 +2528,18 @@ bool installBundle(const std::wstring &path, const Report &report) {
             adb(L"shell pm install-abandon " + widen(session));
         adb(L"shell rm -rf " + remote);
         if (!installed) {
-            report(i18n::text(L"Couldn't install ") + fileName(path) + L": " + widen(trim(output)), true);
+            report(L"Couldn't install " + fileName(path) + L": " + widen(trim(output)), true);
             return false;
         }
         for (auto &obb : obbs)
             if (!sendExpansion(obb, widen(apks[base].package), report)) {
-                report(i18n::text(L"The app installed, but its expansion data couldn't be copied."), true);
+                report(L"The app installed, but its expansion data couldn't be copied.", true);
                 return false;
             }
         report(L"Installed " + fileName(path) + (obbs.empty() ? L"" : L" with its game data"), false);
         return true;
     } catch (const std::exception &error) {
-        report(i18n::text(L"Couldn't import the app bundle: ") + widen(error.what()), true);
+        report(L"Couldn't import the app bundle: " + widen(error.what()), true);
         return false;
     }
 }
@@ -2556,7 +2554,7 @@ bool appPackageFile(const std::wstring &path) {
 bool installApk(const std::wstring &path, const Report &report) {
     std::wstring extension = lower(std::filesystem::path(path).extension().wstring());
     if (extension == L".aab") {
-        report(i18n::text(L"AAB is a developer bundle. Export an APK or APKS package before installing it."), true);
+        report(L"AAB is a developer bundle. Export an APK or APKS package before installing it.", true);
         return false;
     }
     if (extension != L".apk")
@@ -2573,7 +2571,7 @@ bool installApk(const std::wstring &path, const Report &report) {
     }
     size_t at = out.find("Failure [");
     std::wstring why = at != std::string::npos ? widen(out.substr(at + 9, out.find(']', at) - at - 9)) : L"";
-    report(i18n::text(L"Couldn't install ") + name + (why.empty() ? L"" : L" (" + why + L")"), true);
+    report(L"Couldn't install " + name + (why.empty() ? L"" : L" (" + why + L")"), true);
     return false;
 }
 
@@ -2586,7 +2584,7 @@ bool sendFile(const std::wstring &path, const Report &report) {
     std::string out;
     DWORD sent = run(adbExe() + L" -s " + serial() + L" push " + q(path) + L" " + q(remote), &out, 600000);
     if (sent != 0) {
-        report(i18n::text(L"Couldn't send ") + name, true);
+        report(L"Couldn't send " + name, true);
         return false;
     }
     adb(L"shell \"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d " + shQuote(L"file://" + remote) + L" >/dev/null\"");
@@ -2595,11 +2593,11 @@ bool sendFile(const std::wstring &path, const Report &report) {
 }
 
 bool screenshot(const Report &report) {
-    std::wstring file = capturesFolder() + L"\\" + stamp(i18n::text(L"Screenshot"), L"png");
+    std::wstring file = capturesFolder() + L"\\" + stamp(L"Screenshot", L"png");
     SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
     HANDLE f = CreateFileW(file.c_str(), GENERIC_WRITE, 0, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) {
-        report(i18n::text(L"Couldn't save the screenshot."), true);
+        report(L"Couldn't save the screenshot.", true);
         return false;
     }
     DWORD code = run(adbExe() + L" -s " + serial() + L" exec-out screencap -p", nullptr, 20000, f);
@@ -2608,7 +2606,7 @@ bool screenshot(const Report &report) {
     CloseHandle(f);
     if (code != 0 || size.QuadPart < 100) {
         DeleteFileW(file.c_str());
-        report(i18n::text(L"Couldn't take the screenshot."), true);
+        report(L"Couldn't take the screenshot.", true);
         return false;
     }
     report(L"Screenshot saved to Pictures\\Velox", false);
@@ -2658,7 +2656,7 @@ bool toggleRecording(const Report &report) {
         // The emulator records on the PC side, so the phone's own speed isn't affected.
         std::string out = adb(L"emu screenrecord start --bit-rate 12M --time-limit 3600 " + q(consoleFile.str()), 8000);
         if (out.find("OK") == std::string::npos || out.find("KO:") != std::string::npos) {
-            report(i18n::text(L"Couldn't start recording. ") + widen(out), true);
+            report(L"Couldn't start recording. " + widen(out), true);
             return false;
         }
         if (state != State::Running || emulatorPid() != pid)
@@ -2676,7 +2674,7 @@ bool toggleRecording(const Report &report) {
         WritePrivateProfileStringW(L"recording", L"born", std::to_wstring(creationTime(pid)).c_str(), marker.c_str());
         WritePrivateProfileStringW(L"recording", L"started", std::to_wstring(started).c_str(), marker.c_str());
         WritePrivateProfileStringW(L"recording", L"file", file.c_str(), marker.c_str());
-        report(i18n::text(L"Recording the screen (up to 1 hour). Press Stop recording when done."), false);
+        report(L"Recording the screen (up to 1 hour). Press Stop recording when done.", false);
         return true;
     }
     std::wstring file;
@@ -2686,14 +2684,14 @@ bool toggleRecording(const Report &report) {
     }
     std::string stopped = adb(L"emu screenrecord stop", 15000);
     if (stopped.find("OK") == std::string::npos || stopped.find("KO:") != std::string::npos) {
-        report(i18n::text(L"Couldn't stop recording yet. Try again or use Android Emulator controls."), true);
+        report(L"Couldn't stop recording yet. Try again or use Android Emulator controls.", true);
         return false;
     }
     g_recording = false;
     DeleteFileW((dataFolder() + L"\\recording.ini").c_str());
     for (int i = 0; i < 40 && !exists(file); i++)
         Sleep(250);
-    report(exists(file) ? L"Recording saved to Pictures\\Velox" : i18n::text(L"The recording couldn't be saved."), !exists(file));
+    report(exists(file) ? L"Recording saved to Pictures\\Velox" : L"The recording couldn't be saved.", !exists(file));
     return exists(file);
 }
 
@@ -2951,12 +2949,12 @@ bool pushWallpaper(gp::Bitmap &bmp, const Report &report) {
     GetTempPathW(MAX_PATH, tmp);
     std::wstring local = std::wstring(tmp) + L"Velox-wallpaper-" + std::to_wstring(GetCurrentProcessId()) + L".png";
     if (!art::savePng(bmp, local)) {
-        report(i18n::text(L"Couldn't create the wallpaper."), true);
+        report(L"Couldn't create the wallpaper.", true);
         return false;
     }
     if (!ensureHelper()) {
         DeleteFileW(local.c_str());
-        report(i18n::text(L"Couldn't install the small helper app that sets wallpapers."), true);
+        report(L"Couldn't install the small helper app that sets wallpapers.", true);
         return false;
     }
     const std::wstring tmpRemote = L"/data/local/tmp/velox_wallpaper.png";
@@ -2964,17 +2962,17 @@ bool pushWallpaper(gp::Bitmap &bmp, const Report &report) {
     run(adbExe() + L" -s " + serial() + L" push " + q(local) + L" " + tmpRemote, &out, 60000);
     DeleteFileW(local.c_str());
     if (out.find("pushed") == std::string::npos) {
-        report(i18n::text(L"Couldn't copy the wallpaper to the phone."), true);
+        report(L"Couldn't copy the wallpaper to the phone.", true);
         return false;
     }
     adb(L"shell \"content write --uri content://app.velox.helper/wallpaper < " + tmpRemote + L"\"", 30000);
     std::string res = adb(L"shell content call --uri content://app.velox.helper --method set", 30000);
     adb(L"shell rm -f " + tmpRemote);
     if (res.find("ok=true") == std::string::npos) {
-        report(i18n::text(L"The phone didn't accept the wallpaper."), true);
+        report(L"The phone didn't accept the wallpaper.", true);
         return false;
     }
-    report(i18n::text(L"Wallpaper applied."), false);
+    report(L"Wallpaper applied.", false);
     return true;
 }
 
@@ -3046,13 +3044,13 @@ bool selectWallpaper(int builtin, const std::wstring &image, int brand, int disp
         if (!GetFileAttributesExW(image.c_str(), GetFileExInfoStandard, &info) ||
             (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) || info.nFileSizeHigh ||
             info.nFileSizeLow > 32u * 1024 * 1024) {
-            report(i18n::text(L"Choose a regular PNG or JPG smaller than 32 MB."), true);
+            report(L"Choose a regular PNG or JPG smaller than 32 MB.", true);
             return false;
         }
         gp::Bitmap source(image.c_str());
         if (source.GetLastStatus() != gp::Ok || !source.GetWidth() || !source.GetHeight() || source.GetWidth() > 16384 ||
             source.GetHeight() > 16384 || uint64_t(source.GetWidth()) * source.GetHeight() > 32000000) {
-            report(i18n::text(L"That picture couldn't be opened."), true);
+            report(L"That picture couldn't be opened.", true);
             return false;
         }
         picture = art::fitImage(source, d.w, d.h, brand);
@@ -3071,7 +3069,7 @@ bool selectWallpaper(int builtin, const std::wstring &image, int brand, int disp
     createDirs(dataFolder() + L"\\wallpaper-choice");
     std::wstring name = L"pending-wallpaper-" + id + L".png", path = dataFolder() + L"\\wallpaper-choice\\" + name;
     if (!ownedPendingName(name) || !art::savePng(*picture, path)) {
-        report(i18n::text(L"Couldn't create the wallpaper."), true);
+        report(L"Couldn't create the wallpaper.", true);
         return false;
     }
     auto hash = net::hashFile(path, net::Hash::Sha256);
@@ -3097,12 +3095,12 @@ bool selectWallpaper(int builtin, const std::wstring &image, int brand, int disp
     }
     if (!saved) {
         DeleteFileW(path.c_str());
-        report(i18n::text(L"The wallpaper choice couldn't be saved."), true);
+        report(L"The wallpaper choice couldn't be saved.", true);
         return false;
     }
     if (state == State::Running)
         return applyPendingWallpaper(report);
-    report(i18n::text(L"Wallpaper saved for the next start."), false);
+    report(L"Wallpaper saved for the next start.", false);
     return true;
 }
 bool applyPendingWallpaper(const Report &report) {
@@ -3120,7 +3118,7 @@ bool applyPendingWallpaper(const Report &report) {
     DWORD attributes = GetFileAttributesW(path.c_str());
     if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
         net::hashFile(path, net::Hash::Sha256) != selected.hash) {
-        report(i18n::text(L"The saved wallpaper changed or is missing. Choose it again."), true);
+        report(L"The saved wallpaper changed or is missing. Choose it again.", true);
         return false;
     }
     {
@@ -3200,36 +3198,36 @@ int addWallpapers(const std::vector<std::wstring> &files) {
 // The SDK's own image is never changed; the patched copy is used only when Root is turned on.
 bool setupRoot(const Report &report) {
     if (state != State::Running || running.root) {
-        report(i18n::text(L"Start the phone without root first."), true);
+        report(L"Start the phone without root first.", true);
         return false;
     }
     HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(200), RT_RCDATA);
     HGLOBAL data = res ? LoadResource(nullptr, res) : nullptr;
     if (!data) {
-        report(i18n::text(L"The root tools are missing from this build."), true);
+        report(L"The root tools are missing from this build.", true);
         return false;
     }
     std::wstring work = dataFolder() + L"\\root";
     createDirs(work);
     std::wstring script = work + L"\\rootAVD.sh", apk = work + L"\\Magisk-v31.1.apk";
     if (!extractResource(200, script)) {
-        report(i18n::text(L"Root setup couldn't save its files. Check that the Velox folder is writable."), true);
+        report(L"Root setup couldn't save its files. Check that the Velox folder is writable.", true);
         return false;
     }
-    report(i18n::text(L"Downloading Magisk v31.1 from GitHub…"), false);
+    report(L"Downloading Magisk v31.1 from GitHub…", false);
     std::wstring err;
     if (!net::download(MAGISK_URL, apk, MAGISK_SIZE, MAGISK_SHA256, net::Hash::Sha256, nullptr, nullptr, err)) {
-        report(i18n::text(L"Couldn't download Magisk: ") + err, true);
+        report(L"Couldn't download Magisk: " + err, true);
         return false;
     }
     // Patch the ramdisk of the image this phone boots; rootReady() ties the result to that image.
     const std::wstring image = phoneImage();
     std::wstring stock = g_paths.sdk + L"\\" + image + L"\\ramdisk.img";
     if (!exists(stock)) {
-        report(i18n::text(L"The phone's ramdisk wasn't found."), true);
+        report(L"The phone's ramdisk wasn't found.", true);
         return false;
     }
-    report(i18n::text(L"Patching the phone with Magisk…"), false);
+    report(L"Patching the phone with Magisk…", false);
     const std::wstring W = L"/data/data/com.android.shell/Magisk";
     adb(L"shell rm -rf " + W);
     adb(L"shell mkdir " + W);
@@ -3242,7 +3240,7 @@ bool setupRoot(const Report &report) {
         ok = ok && out.find("pushed") != std::string::npos;
     }
     if (!ok) {
-        report(i18n::text(L"Couldn't copy the root tools to the phone."), true);
+        report(L"Couldn't copy the root tools to the phone.", true);
         return false;
     }
     // On the phone rootAVD patches the pushed ramdisk.img; this path is only its file-name label.
@@ -3275,17 +3273,17 @@ bool setupRoot(const Report &report) {
     }
     std::wstring img = target + L"\\ramdisk-root.img";
     if (!net::moveFile(tmpImg, img)) {
-        report(i18n::text(L"Root setup couldn't save its files. Check that the Velox folder is writable."), true);
+        report(L"Root setup couldn't save its files. Check that the Velox folder is writable.", true);
         return false;
     }
-    report(i18n::text(L"Installing the Magisk app…"), false);
+    report(L"Installing the Magisk app…", false);
     out.clear();
     run(adbExe() + L" -s " + serial() + L" install -r " + q(apk), &out, 120000);
     adb(L"shell rm -rf " + W);
     g_paths.rootImage = img;
     writeStr(L"launcher", L"rootimage", img);
     writeStr(L"launcher", L"rootbase", image);
-    report(i18n::text(L"Root is ready. Turn on Root and restart the phone."), false);
+    report(L"Root is ready. Turn on Root and restart the phone.", false);
     return true;
 }
 

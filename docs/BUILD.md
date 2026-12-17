@@ -31,7 +31,7 @@ Normal builds embed the prebuilt resource-only navigation overlay. See [navigati
 pwsh -NoProfile -File .\release\make-release.ps1 -Installer
 ```
 
-This makes a clean portable ZIP, per-file SHA-256 manifest, archive checksum and optional installer under `dist/`. The installer accepts English or German, requires no administrator rights, and preserves settings and phone data on upgrade/uninstall. Add `-Installer` only when Inno Setup is installed.
+This makes a clean portable ZIP, per-file SHA-256 manifest, archive checksum and optional installer under `dist/`. The installer requires no administrator rights, and preserves settings and phone data on upgrade/uninstall. Add `-Installer` only when Inno Setup is installed.
 
 Official maintainers can also pass `-DownloadBase https://github.com/<owner>/<repo>/releases/download/v<version>/` to sign `update.txt` using their local update key. Never publish `keys/`. Forks should set their own `update-url.txt` and use `release/new-signing-key.ps1` to create a separate update identity before distributing their own update channel. The checked-in public key authenticates official Velox updates only.
 
@@ -53,4 +53,4 @@ g++ -std=c++20 -static -Wall -Wextra -I src tools/dev/orientation-test.cpp -o bu
 
 The portable orientation test also runs in CI. Additional Win32, emulator and Android instrumentation helpers are in `tools/dev/`; they require an isolated test profile and owned test phone. Do not run guest-changing tests against personal accounts or saves.
 
-Before releasing, build with warnings enabled, run static analysis on every native module, exercise English/German and high-DPI layouts, test actual Android input and recovery, install/upgrade/uninstall in an isolated directory, and inspect the final archive and source tree for private material. See the [maintenance guide](../MAINTENANCE.md).
+Before releasing, build with warnings enabled, run static analysis on every native module, exercise high-DPI layouts, test actual Android input and recovery, install/upgrade/uninstall in an isolated directory, and inspect the final archive and source tree for private material. See the [maintenance guide](../MAINTENANCE.md).

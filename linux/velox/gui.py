@@ -6,7 +6,7 @@ import threading
 import math
 from pathlib import Path
 
-from PySide6.QtCore import QLibraryInfo, QLocale, QSize, QTimer, QTranslator, Qt, QUrl
+from PySide6.QtCore import QLocale, QSize, QTimer, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -79,8 +79,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.hub, self.phone = hub, hub.phone()
         self.settings = hub.paths.settings()
-        self.tr = Translator(self.settings.language)
-        self.qt_translator = QTranslator(self)
+        self.tr = Translator()
         self.jobs = Jobs(self)
         self.recovery = RecoveryUI(self)
         self.storage = StorageUI(self)
@@ -195,13 +194,7 @@ class MainWindow(QMainWindow):
         self.sidebar.setFixedWidth(round(224 * factor))
 
     def build_sidebar(self):
-        application = QApplication.instance()
-        application.removeTranslator(self.qt_translator)
-        QLocale.setDefault(QLocale("de_DE" if self.tr.language == "de" else "en_US"))
-        if self.tr.language == "de" and self.qt_translator.load(
-            "qtbase_de", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
-        ):
-            application.installTranslator(self.qt_translator)
+        QLocale.setDefault(QLocale("en_US"))
 
         def clear(layout):
             while layout.count():
@@ -260,17 +253,11 @@ class MainWindow(QMainWindow):
             return
         setattr(self.settings, key, value)
         self.hub.paths.save(self.phone.identity, self.settings)
-        if key == "language":
-            self.tr.language = value
-            self.build_sidebar()
-            self.navigate(self.page_name)
         if key == "ui_percent":
             self.scale_ui()
         view = self.views.get(self.phone.identity)
         if view:
             view.settings = dataclasses.replace(self.settings)
-            if key == "language":
-                view.retranslate(value)
             view.canvas.surface.frame_enabled = self.settings.frame
             if key == "phone_percent":
                 view.fit(view._orientation)
@@ -364,7 +351,7 @@ class MainWindow(QMainWindow):
     def show_phone(self, phone=None):
         phone = phone or self.phone
         if phone.identity not in self.views:
-            view = PhoneView(phone, Translator(self.hub.paths.settings(phone.identity).language))
+            view = PhoneView(phone, Translator())
             view.setStyleSheet(stylesheet())
             view.failure.connect(self.message)
             view.action.connect(lambda action, phone=phone: self.phone_action(phone, action))
@@ -386,7 +373,6 @@ class MainWindow(QMainWindow):
         self.storage.details = None
         self.phone = self.hub.phone(identity)
         self.settings = self.hub.paths.settings(identity)
-        self.tr.language = self.settings.language
         self.apps = Experience(self.phone).library()
         self.search, self.app_page = "", 0
         self.build_sidebar()
@@ -511,12 +497,9 @@ class MainWindow(QMainWindow):
                     value.navigation,
                     value.auto_rotate,
                 )
-                view.settings.language = value.language
-                view.retranslate(value.language)
             self.update_native(phone)
             if phone is self.phone:
                 self.settings = value
-                self.tr.language = value.language
                 self.build_sidebar()
                 self.navigate(self.page_name)
 
@@ -1272,7 +1255,7 @@ class MainWindow(QMainWindow):
                 "memory",
                 [(inherit, -1), (self.tr("Auto"), 0)]
                 + [
-                    (memory_label(value, self.settings.language), value)
+                    (memory_label(value), value)
                     for value in RAM_CHOICES
                     if value and value <= self.hub.hardware.memory_limit
                 ],
@@ -1516,7 +1499,7 @@ class MainWindow(QMainWindow):
                 title = (
                     self.tr("Auto")
                     if not value
-                    else memory_label(value, self.settings.language)
+                    else memory_label(value)
                     if key == "memory"
                     else str(value)
                 )
@@ -1706,14 +1689,6 @@ class MainWindow(QMainWindow):
             "",
             self.settings.frame,
             lambda value: self.preference("frame", value),
-        )
-        box = card(body, self.tr("Language"))
-        box.addWidget(
-            combo(
-                [("English", "en"), ("Deutsch", "de")],
-                self.settings.language,
-                lambda value: self.preference("language", value, live=True),
-            )
         )
         body.addStretch()
         return page
@@ -2213,8 +2188,6 @@ class MainWindow(QMainWindow):
         for key, (widget, unit, decimals) in self.sensor_labels.items():
             value = getattr(sample, key) if current else None
             formatted = f"{value:.{decimals}f}" if value is not None else ""
-            if self.settings.language == "de":
-                formatted = formatted.replace(".", ",")
             widget.setText(formatted + ("" if unit == "%" else " ") + unit if formatted else "–")
 
     def closeEvent(self, event):

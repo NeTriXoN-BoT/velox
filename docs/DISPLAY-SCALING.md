@@ -1,6 +1,6 @@
 # Display scaling
 
-Open **Display → Window scaling**, **System → Window scaling**, or right-click the phone toolbar and choose **Window scaling**. Changes apply immediately and are saved separately for each phone. [Deutsch](DISPLAY-SCALING.de.md).
+Open **Display → Window scaling**, **System → Window scaling**, or right-click the phone toolbar and choose **Window scaling**. Changes apply immediately and are saved separately for each phone.
 
 | Setting | Meaning |
 | :-- | :-- |

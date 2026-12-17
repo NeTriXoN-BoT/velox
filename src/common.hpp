@@ -33,7 +33,6 @@ using std::min;
 #include <vector>
 
 #include "version.h"
-#include "localization.hpp"
 
 namespace gp = Gdiplus;
 

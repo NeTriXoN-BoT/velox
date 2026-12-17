@@ -82,7 +82,7 @@ to replace dynamically linked LGPL libraries with compatible modified versions.
 
 Run source checks, lint and formatting, test the actual packaged runtime on both
 X11 and Wayland, and inspect all ELF ABI requirements. Exercise clean setup, KVM,
-input, recovery, updates and English/German layouts using isolated data folders.
+input, recovery, updates and layouts using isolated data folders.
 Check the final image for keys, SDK images, personal phone data, caches and test
 artifacts before publishing.
 
