@@ -129,6 +129,7 @@ void start(const Settings &s, const Report &report); // blocks until booted or f
 void cancelStartup();                                // affects only this launcher's owned startup
 void backgroundPolicy(int rate, bool mute, int foregroundRate = 0);
 void backgroundGame(const std::wstring &package);
+std::wstring foregroundApp(); // the Android app in front, as the display observer last reported it; empty if unknown
 void backgroundTick(HWND launcher, bool restore = false);
 bool repairStartup(const Settings &settings, const Report &report);
 // Whether `running` really holds what the phone was started with. After Velox is reopened,

@@ -2043,7 +2043,18 @@ void drawDisplay(gp::Graphics &gr) {
     }
     float y = dp(118) + 2 * (ch + dp(8)) + dp(14);
     label(gr, i18n::text(L"REFRESH RATE"), x, y, w);
-    text(gr, i18n::text(L"Your monitor: ") + std::to_wstring(host().monitorHz) + L" Hz", gp::RectF(x, y, w, dp(18)), *g.fSmall, C_FAINT,
+    // Measured on Subway Surfers: Android paces games at whole fractions of the display rate, so
+    // its 30 FPS ran at 24 FPS at 144 Hz (and Quad HD+ at 144 Hz kept about five CPU cores busy),
+    // while 60 and 120 Hz held 30 FPS at any resolution.
+    std::wstring rateNote = i18n::text(L"Your monitor: ") + std::to_wstring(host().monitorHz) + L" Hz";
+    bool rateWarning = true;
+    if (g.set.rate == 144)
+        rateNote = i18n::text(L"144 Hz cuts most games to 24 or 48 FPS  ·  use 60 or 120 Hz");
+    else if (g.set.rate == 90)
+        rateNote = i18n::text(L"90 Hz cuts 60 FPS games to 45 FPS  ·  use 60 or 120 Hz");
+    else
+        rateWarning = false;
+    text(gr, rateNote, gp::RectF(x + dp(130), y, w - dp(130), dp(18)), *g.fSmall, rateWarning ? C_WARN : C_FAINT,
          gp::StringAlignmentFar);
     std::vector<std::wstring> labels;
     int sel = 0;
@@ -4053,8 +4064,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int show) {
             Sleep(500);
             if (phone::state != State::Running)
                 continue;
+            // Every sync starts two short Java processes inside Android. Velox Home/Settings and
+            // this window need quick round trips; while a game is in front they only cost frames.
+            auto app = phone::foregroundApp();
+            bool quick = app.empty() || app == L"app.velox.home" || GetForegroundWindow() == g.hwnd;
+            if (quick && nextSync > GetTickCount64() + 2500)
+                nextSync = GetTickCount64(); // back from a game: catch up now
             if (GetTickCount64() >= nextSync) {
-                nextSync = GetTickCount64() + 2500;
+                nextSync = GetTickCount64() + (quick ? 2500 : 15000);
                 if (auto prefs = experience::tick(reporter())) {
                     auto message = std::make_unique<experience::GuestPreferences>(*prefs);
                     if (PostMessageW(g.hwnd, WM_APP + 41, 0, reinterpret_cast<LPARAM>(message.get())))

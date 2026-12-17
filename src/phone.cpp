@@ -395,18 +395,15 @@ Settings settingsForHardware(const HostInfo &h, int cpuBudget, int ramBudget, in
     const bool constrained = h.softwareGpu || threads <= 4 || h.ramGB <= 8 || targetCpu <= 2 || targetRam <= 3;
     const int shortEdge = std::min(h.monitorW, h.monitorH);
     s.display = constrained || shortEdge < 900 ? 0 : 2;
-    int ceiling = h.softwareGpu ? 30 : constrained ? 60 : !dedicated ? 90 : std::abs(h.monitorHz - 144) <= 2 ? 144 : 120;
-    // Never run above the display's current refresh rate. The 2 Hz tolerance
-    // handles modes Windows reports as 59/119/143 Hz.
+    // Android paces a game at whole-number fractions of the display rate, and games target 30 or
+    // 60 FPS. 60 and 120 Hz keep them at full speed; at 144 Hz a 30 FPS game measured 24 FPS (and
+    // 60 FPS games get 48), at 90 Hz 60 FPS games get 45. So only 60 or 120 Hz are recommended;
+    // 90/144 Hz stay available as explicit choices. Never run above the monitor's own rate (the
+    // 2 Hz tolerance covers modes Windows reports as 59/119 Hz).
+    const int ceiling = h.softwareGpu ? 30 : constrained || !dedicated ? 60 : 120;
     s.rate = 30;
-    for (int hz : refreshRates())
+    for (int hz : {60, 120})
         if (hz <= ceiling && hz <= std::max(30, h.monitorHz) + 2)
-            s.rate = hz;
-    // A divisor such as 120 on a 240 Hz monitor gives even presentation timing.
-    // Keep faster/non-divisor rates available as explicit per-game choices.
-    for (int hz : refreshRates())
-        if (hz <= ceiling && hz <= std::max(30, h.monitorHz) + 2 &&
-            std::abs(h.monitorHz / double(hz) - std::round(h.monitorHz / double(hz))) < .025)
             s.rate = hz;
     s.gpu = h.softwareGpu ? GPU_SOFTWARE : GPU_AUTO;
     s.boost = threads >= 8 && cpuLimit >= 4;
@@ -1756,6 +1753,9 @@ void backgroundGame(const std::wstring &package) {
         backgroundApp = std::make_shared<const std::wstring>(package);
         ++backgroundGeneration;
     }
+}
+std::wstring foregroundApp() {
+    return *backgroundApp.load();
 }
 void backgroundTick(HWND launcher, bool restore) {
     std::lock_guard<std::mutex> guard(backgroundMutex);

@@ -2,6 +2,8 @@
 [New]
 - Updates offers the Android game update: Google's newer Android 15 build, downloaded and checked inside Velox.
 [Improved]
+- Games keep their full frame rate: recommended settings use 60 or 120 Hz, and Display explains that 90 and 144 Hz cut games to 45, 48 or 24 FPS.
+- While a game is in front, Velox checks in with the phone six times less often, leaving more of the phone's CPU to the game.
 - Repository artwork now reflects Windows and Linux support.
 [Fixed]
 - Unity games such as Subway Surfers and Temple Run 2 no longer crash or hang while loading: phones move to the newer Android 15 build at their next start and keep their apps, accounts and saves.
